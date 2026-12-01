@@ -20,6 +20,13 @@
       </div>
     </header>
     <ProjectHubTabs :active="view" />
+    <section class="project-joined-banner" aria-labelledby="first-practice-title">
+      <div>
+        <h2 id="first-practice-title">新手校对练习</h2>
+        <p>用三条虚构词条练习校对。可以随时从头再来。</p>
+      </div>
+      <RouterLink to="/learn/first-project" class="btn btn-secondary">进入练习项目</RouterLink>
+    </section>
     <AppStatusPanel
       v-if="loadError"
       state="error"
@@ -106,8 +113,7 @@
               : project.access_mode === 'members_only'
                 ? '由管理员指定成员'
                 : '加入后成为项目校对员'
-          }}</span
-          ><RouterLink
+          }}</span><RouterLink
             v-if="project.capabilities.canManage"
             :to="`/admin/projects/${project.id}`"
             class="btn btn-secondary"
