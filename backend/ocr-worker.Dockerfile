@@ -10,6 +10,7 @@ FROM alpine:3.24
 ARG ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine
 RUN sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${ALPINE_MIRROR}|g" /etc/apk/repositories
 RUN --mount=type=cache,target=/var/cache/apk,sharing=locked apk add --update-cache poppler-utils tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-chi_sim \
+ 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' \
  && addgroup -g 10001 ocr && adduser -D -u 10001 -G ocr ocr
 COPY --from=builder /out/ocrworker /usr/local/bin/ocrworker
 COPY ocrengine/licenses/ /usr/share/licenses/wanyu-ocr/

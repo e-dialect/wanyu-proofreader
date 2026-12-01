@@ -19,7 +19,8 @@ RUN NODE_OPTIONS=--max-old-space-size=768 npm run build
 FROM nginx:1.31-alpine
 
 # Refresh inherited XML libraries for CVE-2026-87636, CVE-2026-9947 and CVE-2026-11979.
-RUN apk add --no-cache --upgrade 'libxslt>=1.1.43-r4' 'libxml2>=2.13.9-r5'
+RUN apk add --no-cache --upgrade 'libxslt>=1.1.43-r4' 'libxml2>=2.13.9-r5' \
+  'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx/pocketbase-admin-disabled.conf /opt/fangji/nginx/pocketbase-admin-disabled.conf
