@@ -12,6 +12,7 @@
         </p>
       </div>
       <div class="page-heading-actions">
+        <RouterLink to="/learn/first-project" class="btn btn-secondary">新手校对练习</RouterLink>
         <AppButton variant="ghost" :loading="loading" @click="loadProjects">
           <AppIcon name="refresh" />刷新</AppButton
         ><RouterLink v-if="auth.canCreateProjects" to="/admin/projects/new" class="btn btn-primary"
@@ -20,13 +21,6 @@
       </div>
     </header>
     <ProjectHubTabs :active="view" />
-    <section class="project-joined-banner" aria-labelledby="first-practice-title">
-      <div>
-        <h2 id="first-practice-title">新手校对练习</h2>
-        <p>用三条虚构词条练习校对。可以随时从头再来。</p>
-      </div>
-      <RouterLink to="/learn/first-project" class="btn btn-secondary">进入练习项目</RouterLink>
-    </section>
     <AppStatusPanel
       v-if="loadError"
       state="error"
