@@ -12,7 +12,6 @@
         </p>
       </div>
       <div class="page-heading-actions">
-        <RouterLink to="/learn/first-project" class="btn btn-secondary">新手校对练习</RouterLink>
         <AppButton variant="ghost" :loading="loading" @click="loadProjects">
           <AppIcon name="refresh" />刷新</AppButton
         ><RouterLink v-if="auth.canCreateProjects" to="/admin/projects/new" class="btn btn-primary"
@@ -107,7 +106,8 @@
               : project.access_mode === 'members_only'
                 ? '由管理员指定成员'
                 : '加入后成为项目校对员'
-          }}</span><RouterLink
+          }}</span
+          ><RouterLink
             v-if="project.capabilities.canManage"
             :to="`/admin/projects/${project.id}`"
             class="btn btn-secondary"
