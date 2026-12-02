@@ -54,7 +54,9 @@ export function useProofreadEditor() {
   const researchLoaded = ref(false)
   const researchSaving = ref(false)
   const researchError = ref('')
-  const researchDecided = computed(() => Boolean(researchNotice.value?.decided))
+  const researchDecided = computed(
+    () => researchLoaded.value && Boolean(researchNotice.value?.decided)
+  )
   const researchOpen = computed(
     () => !loadingPage.value && !ownReview.value && researchLoaded.value && !researchDecided.value
   )

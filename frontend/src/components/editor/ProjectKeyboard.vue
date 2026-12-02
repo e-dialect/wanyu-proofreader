@@ -187,6 +187,7 @@ function clearRecent() {
 }
 onBeforeUnmount(() => {
   loadGeneration++
+  emit('availability', false)
 })
 
 const selectedKeyboard = computed(

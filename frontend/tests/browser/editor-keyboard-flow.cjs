@@ -85,11 +85,19 @@ async function main() {
     const pendingNotice = new Promise((resolve) => {
       releaseNotice = resolve
     })
+    let releaseRecheck
+    const pendingRecheck = new Promise((resolve) => {
+      releaseRecheck = resolve
+    })
     let noticeReads = 0
     await noticePage.route('**/research-notice', async (route) => {
       if (++noticeReads === 1) {
         await pendingNotice
         return route.fulfill({ status: 503, json: { message: '研究用途设置暂不可用' } })
+      }
+      if (noticeReads === 3) {
+        await pendingRecheck
+        return route.fulfill({ json: { decided: false } })
       }
       return route.fulfill({ json: { decided: true } })
     })
@@ -103,6 +111,19 @@ async function main() {
     await readySubmit.waitFor()
     assert.equal(await readySubmit.isEnabled(), true)
     assert.equal(noticeReads, 2)
+    await noticePage.route('**/pages/*/submit', (route) =>
+      route.fulfill({ status: 409, json: { message: '请重新确认研究用途' } })
+    )
+    await readySubmit.click()
+    const confirm = noticePage.getByRole('dialog')
+    await confirm.getByRole('checkbox').check()
+    await confirm.getByRole('button', { name: '确认提交', exact: true }).click()
+    await loadingSubmit.waitFor()
+    assert.equal(await loadingSubmit.isDisabled(), true)
+    assert.equal(await noticePage.getByRole('dialog').count(), 0)
+    releaseRecheck()
+    await noticePage.locator('#research-notice-title').waitFor()
+    assert.equal(await noticePage.getByRole('dialog').count(), 1)
     await noticePage.close()
 
     const arbitration = await browser.newPage({ viewport: { width: 1280, height: 900 } })
@@ -136,6 +157,7 @@ async function main() {
       page.on('request', (request) => {
         if (new URL(request.url()).pathname.endsWith('/keyboards')) keyboardRequests++
       })
+      let failPreviousTask = false
       let returns = 0
       let finishFirstReturn
       const firstReturn = new Promise((resolve) => {
@@ -161,6 +183,10 @@ async function main() {
               leaseExpiresAt: '2099-01-01T00:00:00Z'
             }
           })
+        if (width === 1440 && returns >= 2 && url.endsWith('/mine'))
+          return route.fulfill({ json: [record('page1'), record('page2')] })
+        if (failPreviousTask && url.endsWith('/page1/task'))
+          return route.fulfill({ status: 503, json: { message: '条目暂不可用' } })
         if (url.endsWith('/page2/task')) return route.fulfill({ json: record('page2') })
         return route.fallback()
       })
@@ -298,6 +324,12 @@ async function main() {
       assert.equal(keyboardRequests, 1)
       assert.equal(await search.inputValue(), 'U+0251')
       await page.screenshot({ path: path.join(output, `${width}-return-next.png`) })
+      if (width === 1440) {
+        failPreviousTask = true
+        await page.keyboard.press('Alt+ArrowLeft')
+        await page.getByRole('button', { name: '重试加载任务' }).waitFor()
+        assert.equal(await page.getByRole('button', { name: '字符键盘', exact: true }).count(), 0)
+      }
       assert.deepEqual(errors, [])
       results.push({
         width,
