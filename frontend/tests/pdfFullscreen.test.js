@@ -49,7 +49,7 @@ function fixture(t) {
   const state = scope.run(() =>
     new Function(
       ...Object.keys(bindings),
-      `${script}\nreturn { viewerRef, wrapRef, error, fullscreenError, zoom, rotation, isFullscreen, toggleFullscreen, syncFullscreenState, resetView, startPan, movePan, endPan }`
+      `${script}\nreturn { viewerRef, wrapRef, error, fullscreenError, zoom, rotation, isFullscreen, toggleFullscreen, syncFullscreenState, resetView, startPan, movePan, endPan, canPan, resizeStage }`
     )(...Object.values(bindings))
   )
   const viewer = {}
@@ -196,4 +196,17 @@ test('only a primary mouse drag on an overflowing page pans it', async (t) => {
   }
   ui.movePan({ ...event, clientX: 20, clientY: 20 })
   assert.equal(wrap.scrollLeft, 85)
+})
+
+test('height-only viewport changes update panning even when the fitted page dimensions stay equal', (t) => {
+  const ui = fixture(t)
+  ui.wrapRef.value = { clientWidth: 116, clientHeight: 216 }
+  ui.resizeStage(100, 200, null)
+  assert.equal(ui.canPan.value, false)
+  ui.wrapRef.value.clientHeight = 150
+  ui.resizeStage(100, 200, null)
+  assert.equal(ui.canPan.value, true)
+  ui.wrapRef.value.clientHeight = 240
+  ui.resizeStage(100, 200, null)
+  assert.equal(ui.canPan.value, false)
 })

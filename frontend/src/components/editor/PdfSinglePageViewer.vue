@@ -230,6 +230,7 @@ const regionIdentity = computed(() => {
 const totalPages = ref(0)
 const canvasCssWidth = ref(1)
 const canvasCssHeight = ref(1)
+const canPan = ref(false)
 const isFullscreen = ref(false)
 
 let pdfDocTask = null
@@ -571,6 +572,9 @@ function readAnchor(clientX, clientY) {
 }
 
 function resizeStage(width, height, anchor) {
+  // A height-only resize can add or remove overflow without resizing the page.
+  const wrap = wrapRef.value
+  canPan.value = Boolean(wrap && (width > wrap.clientWidth - 16 || height > wrap.clientHeight - 16))
   if (anchor === null) pendingAnchor = null
   if (width === canvasCssWidth.value && height === canvasCssHeight.value) return
   pendingAnchor = anchor === undefined ? pendingAnchor || readAnchor() : anchor
@@ -679,13 +683,6 @@ function updateTouchPinch(event) {
 }
 
 const panStart = ref(null)
-const canPan = computed(() => {
-  const wrap = wrapRef.value
-  return (
-    wrap &&
-    (canvasCssWidth.value > wrap.clientWidth - 16 || canvasCssHeight.value > wrap.clientHeight - 16)
-  )
-})
 function startPan(event) {
   if (event.pointerType !== 'mouse' || event.button !== 0 || !canPan.value) return
   const wrap = event.currentTarget
