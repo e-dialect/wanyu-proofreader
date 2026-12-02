@@ -248,11 +248,16 @@ export function useProofreadEditor() {
     neighborsState: neighborsState.value,
     submittedHere: submittedHere.value,
     retryingClaim: retryingClaim.value,
-    submitLabel: proofreadSubmitLabel({
-      submittedHere: submittedHere.value,
-      saving: saving.value,
-      retryingClaim: retryingClaim.value
-    }),
+    researchDecided: researchDecided.value,
+    submitLabel: !researchLoaded.value
+      ? '正在读取研究用途设置…'
+      : !researchDecided.value
+        ? '请先确认研究用途'
+        : proofreadSubmitLabel({
+            submittedHere: submittedHere.value,
+            saving: saving.value,
+            retryingClaim: retryingClaim.value
+          }),
     canSwitchPrev: canSwitchPrev.value,
     canSwitchNext: canSwitchNext.value,
     leaseLost: leaseLost.value,
@@ -361,7 +366,6 @@ export function useProofreadEditor() {
     () => page.value?.id,
     () => {
       fieldSelections.clear()
-      keyboardAvailable.value = false
     }
   )
   watch([currentField, mobile], ([field]) => {
@@ -721,6 +725,7 @@ export function useProofreadEditor() {
   }
 
   async function loadResearchNotice() {
+    researchLoaded.value = false
     researchError.value = ''
     try {
       researchNotice.value = await getResearchNotice()
@@ -928,6 +933,7 @@ export function useProofreadEditor() {
     closeSubmitReview,
     submitProofread,
     researchOpen,
+    loadResearchNotice,
     researchCopy,
     researchError,
     researchSaving,

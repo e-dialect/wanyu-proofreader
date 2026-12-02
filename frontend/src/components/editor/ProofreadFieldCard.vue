@@ -75,6 +75,7 @@
   </article>
 </template>
 <script setup>
+import { insertTextareaText } from '@/lib/textareaEdit'
 import AppFieldValue from '@/components/AppFieldValue.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 const props = defineProps({
@@ -163,8 +164,13 @@ async function superscriptSelection() {
   toneSelectionHint.value = false
   const raised = selected.replace(/[0-5]/g, (digit) => superscriptDigits[Number(digit)])
   const updated = before + raised + after
-  value.value = updated
-  emit('change')
+  if (!insertTextareaText(element, raised, start, end)) {
+    value.value = updated
+    emit('change')
+  } else if (value.value !== updated) {
+    // Keep the imported line endings when the native input event normalizes CRLF.
+    value.value = updated
+  }
   await nextTick()
   if (input.value !== element || props.readOnly || value.value !== updated) return
   element.focus({ preventScroll: true })

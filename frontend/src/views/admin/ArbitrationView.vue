@@ -4,7 +4,7 @@
     class="arbitration-studio"
     inline-source-toggle
     :page="casePage"
-    :keyboard-available="keyboardAvailable"
+    :keyboard-available="keyboardAvailable && !submitted"
     :suspended="(mobile && overview) || reviewingSubmission"
     :loading="loading"
     :watermark-user-id="currentUserId"
@@ -477,10 +477,11 @@
         >
       </FieldNavigation></template
     >
-    <template #keyboard
+    <template #keyboard="{ projectId: keyboardProject, open }"
       ><ProjectKeyboard
-        v-if="casePage && !submitted"
-        :project-id="casePage.project"
+        v-if="keyboardProject"
+        :project-id="keyboardProject"
+        :open="open"
         @availability="keyboardAvailable = $event"
         @insert="insertText"
     /></template>
@@ -521,6 +522,7 @@
 </template>
 
 <script setup>
+import { insertTextareaText } from '@/lib/textareaEdit'
 import AppFieldValue from '@/components/AppFieldValue.vue'
 import { fieldValueLanguage } from '@/lib/fieldValue'
 import { compareArbitrationValues, diffCodePoints } from '@/lib/arbitrationDiff'
@@ -1115,7 +1117,6 @@ watch(
   () => casePage.value?.id,
   () => {
     fieldSelections.clear()
-    keyboardAvailable.value = false
   }
 )
 watch([currentField, mobile], ([field]) => {
@@ -1139,7 +1140,7 @@ function rememberSelection(header, event) {
 }
 
 async function insertText(text) {
-  if (submitting.value) return
+  if (loading.value || !casePage.value || submitted.value || submitting.value) return
   if (mobile.value && overview.value) return
   const header = mobile.value
     ? currentField.value
@@ -1152,8 +1153,10 @@ async function insertText(text) {
       : fieldSelections.get(header) || {}
   const start = Number.isInteger(selection.start) ? selection.start : current.length
   const end = Number.isInteger(selection.end) ? selection.end : start
-  finalRow[header] = `${current.slice(0, start)}${text}${current.slice(end)}`
-  onFinalInput(header)
+  if (!insertTextareaText(textareaRefs.get(header), text, start, end)) {
+    finalRow[header] = `${current.slice(0, start)}${text}${current.slice(end)}`
+    onFinalInput(header)
+  }
   const cursor = start + text.length
   await nextTick()
   const target = textareaRefs.get(header)

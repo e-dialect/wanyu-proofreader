@@ -79,6 +79,50 @@ async function main() {
   })
   const results = []
   try {
+    const noticePage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await installReviewRoutes(noticePage)
+    let releaseNotice
+    const pendingNotice = new Promise((resolve) => {
+      releaseNotice = resolve
+    })
+    let noticeReads = 0
+    await noticePage.route('**/research-notice', async (route) => {
+      if (++noticeReads === 1) {
+        await pendingNotice
+        return route.fulfill({ status: 503, json: { message: '研究用途设置暂不可用' } })
+      }
+      return route.fulfill({ json: { decided: true } })
+    })
+    await noticePage.goto(base + '/tests/fixtures/review.html')
+    const loadingSubmit = noticePage.getByRole('button', { name: '正在读取研究用途设置…' }).first()
+    await loadingSubmit.waitFor()
+    assert.equal(await loadingSubmit.isDisabled(), true)
+    releaseNotice()
+    await noticePage.getByRole('button', { name: '重新读取研究用途设置' }).click()
+    const readySubmit = noticePage.getByRole('button', { name: '检查并提交', exact: true }).first()
+    await readySubmit.waitFor()
+    assert.equal(await readySubmit.isEnabled(), true)
+    assert.equal(noticeReads, 2)
+    await noticePage.close()
+
+    const arbitration = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    await installReviewRoutes(arbitration)
+    await arbitration.goto(base + '/tests/fixtures/review.html?admin')
+    await arbitration.getByRole('button', { name: '字符键盘', exact: true }).click()
+    const finalValue = arbitration.locator('.arbitration-field textarea').first()
+    await finalValue.fill('甲乙')
+    await finalValue.evaluate((el) => {
+      el.setSelectionRange(1, 1)
+      el.dispatchEvent(new Event('select'))
+    })
+    await arbitration.getByRole('button', { name: '插入字符 ɑ', exact: true }).click()
+    assert.equal(await finalValue.inputValue(), '甲ɑ乙')
+    await finalValue.press('ControlOrMeta+z')
+    assert.equal(await finalValue.inputValue(), '甲乙')
+    await finalValue.press('ControlOrMeta+Shift+z')
+    assert.equal(await finalValue.inputValue(), '甲ɑ乙')
+    await arbitration.close()
+
     for (const width of [1280, 1440, 390]) {
       const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } })
       const errors = []
@@ -88,6 +132,10 @@ async function main() {
         sessionStorage.clear()
       })
       await installReviewRoutes(page)
+      let keyboardRequests = 0
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname.endsWith('/keyboards')) keyboardRequests++
+      })
       let returns = 0
       let finishFirstReturn
       const firstReturn = new Promise((resolve) => {
@@ -164,7 +212,13 @@ async function main() {
       await key.focus()
       await page.keyboard.press('Enter')
       assert.equal(await input.inputValue(), '测ɑ试')
+      await input.press('ControlOrMeta+z')
+      assert.equal(await input.inputValue(), '测试')
+      await input.press('ControlOrMeta+Shift+z')
+      assert.equal(await input.inputValue(), '测ɑ试')
+      const search = page.getByRole('searchbox', { name: '搜索字符、名称或码位' })
       assert.equal(await input.evaluate((el) => el === document.activeElement), true)
+      await search.fill('U+0251')
       if (width === 390) {
         const nav = page.getByRole('navigation', { name: '字段导航' })
         await nav.getByRole('combobox').selectOption('2')
@@ -241,6 +295,8 @@ async function main() {
         document.querySelector('#task-panel-title')?.textContent.includes('2')
       )
       assert.equal(returns, 2)
+      assert.equal(keyboardRequests, 1)
+      assert.equal(await search.inputValue(), 'U+0251')
       await page.screenshot({ path: path.join(output, `${width}-return-next.png`) })
       assert.deepEqual(errors, [])
       results.push({
