@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { afterEach } from 'node:test'
 import { effectScope, nextTick, reactive } from 'vue'
-import { createDeliveryWorkspace } from '../src/composables/createDeliveryWorkspace.js'
+import {
+  createDeliveryWorkspace,
+  preservesDeliveryPreparation
+} from '../src/composables/createDeliveryWorkspace.js'
 import { receiptLabel, receiptEventNote } from '../src/lib/deliveryPresentation.js'
 import { protectedPageScopeFixture } from './helpers/protectedPageScopeFixture.js'
 
@@ -711,4 +714,37 @@ test('production route watcher clears old drafts, loads the new route and stops 
   state.route.fullPath = '/projects/project-3/deliveries'
   await nextTick()
   assert.equal(reads.length, 2)
+})
+
+test('switching adoption preserves preparation inputs, invalidates authorization to generate, and ignores late responses', async () => {
+  const slow = deferred()
+  const state = fixture({
+    getAdoptionBatch: async (id) =>
+      id === 'slow' ? slow.promise : { id, project: 'project-1', status: 'confirmed' }
+  })
+  await state.navigate({ view: 'prepare' })
+  const before = { ...state.route, query: { ...state.route.query } }
+  state.reviewer.value = '核查者'
+  state.previous.value = '旧包'
+  state.changeReason.value = '重发原因'
+  await nextTick()
+  state.preview.value = { can_generate: true }
+  state.confirmed.value = true
+  await state.chooseAdoption('slow')
+  assert.equal(preservesDeliveryPreparation(state.route, before), true)
+  assert.equal(state.preview.value, null)
+  assert.equal(state.confirmed.value, false)
+  await state.chooseAdoption('current')
+  slow.resolve({ id: 'slow', project: 'project-1', status: 'confirmed' })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(state.nativeBatch.value.id, 'current')
+  assert.deepEqual(
+    [state.reviewer.value, state.previous.value, state.changeReason.value],
+    ['核查者', '旧包', '重发原因']
+  )
+  assert.equal(state.dirty.value, true)
+  assert.equal(preservesDeliveryPreparation({ ...before, params: { id: 'other' } }, before), false)
+  await state.navigate({ view: 'records' })
+  assert.equal(preservesDeliveryPreparation(state.route, before), false)
+  assert.equal(state.reviewer.value, '')
 })

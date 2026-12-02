@@ -2,7 +2,7 @@
   <main class="container page workspace-page delivery-workspace">
     <WorkspaceLeaveGuard
       :dirty="dirty"
-      :preserve-query="false"
+      :preserve-query="preservesDeliveryPreparation"
       :bypass="accessLost || unavailable"
     />
     <ProjectWorkspaceNav :project-id="projectId" active="delivery" />
@@ -104,7 +104,7 @@
         <label for="delivery-adoption-batch" class="form-label">编选批次</label>
         <select
           id="delivery-adoption-batch"
-          :value="nativeBatch?.id || ''"
+          :value="route.query.adoption || ''"
           class="form-control"
           :disabled="busy || legacyMode"
           @change="chooseAdoption($event.target.value)"
@@ -168,7 +168,23 @@
           清单</label
         >
       </AppDisclosure>
-      <form v-if="!preview" class="settings-form mt-3" @submit.prevent="preflight">
+      <label class="form-group delivery-reviewer"
+        ><span class="form-label">本次人工核查者</span
+        ><input
+          v-model.trim="reviewer"
+          form="delivery-preflight"
+          class="form-control"
+          required
+          maxlength="200"
+          :disabled="busy"
+          @input="invalidatePreview"
+      /></label>
+      <form
+        v-if="!preview"
+        id="delivery-preflight"
+        class="settings-form mt-3"
+        @submit.prevent="preflight"
+      >
         <div v-if="legacyMode" class="form-group">
           <span class="form-label">批次交接清单</span
           ><input
@@ -192,16 +208,6 @@
             {{ handoffFilename }}
           </p>
         </div>
-        <label class="form-group"
-          ><span class="form-label">本次人工核查者</span
-          ><input
-            v-model.trim="reviewer"
-            class="form-control"
-            required
-            maxlength="200"
-            :disabled="busy"
-            @input="invalidatePreview"
-        /></label>
         <p v-if="handoff" class="text-sm">
           交给 {{ handoff.recipient }} · {{ purposeLabel(handoff.purpose) }}
         </p>
@@ -247,16 +253,6 @@
           {{ preview.selection_project_counts.selected }} 条。 本包只覆盖所选入站批次的
           {{ preview.reconciliation.source_total }} 条，下面按本包范围对账。
         </p>
-        <label class="form-group delivery-reviewer"
-          ><span class="form-label">本次人工核查者</span
-          ><input
-            v-model.trim="reviewer"
-            class="form-control"
-            required
-            maxlength="200"
-            :disabled="busy"
-            @input="invalidatePreview"
-        /></label>
         <h3>
           {{
             preview.reconciliation.status === 'consistent'
@@ -557,7 +553,10 @@
 
 <script setup>
 import { onBeforeUnmount } from 'vue'
-import { createDeliveryWorkspace } from '@/composables/createDeliveryWorkspace'
+import {
+  createDeliveryWorkspace,
+  preservesDeliveryPreparation
+} from '@/composables/createDeliveryWorkspace'
 import DeliveryRecordsPanel from '@/components/admin/delivery/DeliveryRecordsPanel.vue'
 import DeliveryEventEditor from '@/components/admin/delivery/DeliveryEventEditor.vue'
 import { useProtectedPageScope } from '@/composables/useProtectedPageScope'

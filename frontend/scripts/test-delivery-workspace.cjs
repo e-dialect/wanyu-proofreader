@@ -69,6 +69,16 @@ const { chromium } = require('playwright')
     await page
       .getByLabel('重发变更说明', { exact: true })
       .fill('Synthetic browser replay validation')
+    const picker = page.getByRole('combobox', { name: '编选批次', exact: true })
+    await picker.selectOption('')
+    await page.waitForURL((url) => !url.searchParams.has('adoption'))
+    await picker.selectOption(batch.id)
+    await page.waitForURL((url) => url.searchParams.get('adoption') === batch.id)
+    assert.equal(await reviewer.inputValue(), 'Synthetic browser reviewer')
+    assert.equal(
+      await page.getByLabel('重发变更说明', { exact: true }).inputValue(),
+      'Synthetic browser replay validation'
+    )
     const transfer = '/api/fangji/sources/' + source.id + '/usages/raw_third_party_transfer'
     await api(transfer, 'PUT', { decision: 'deny', evidence_ref: 'synthetic fixture denial' })
     const preflight = page.getByRole('button', { name: '检查本批交付范围', exact: true })
@@ -111,6 +121,14 @@ const { chromium } = require('playwright')
       await page.getByLabel('前一版本包标识（首次留空）', { exact: true }).inputValue(),
       delivery.id
     )
+    await preflight.click()
+    await page.getByRole('heading', { name: '数量一致，等待人工决定', exact: true }).waitFor()
+    await reviewer.focus()
+    await reviewer.press('End')
+    await reviewer.pressSequentially(' updated')
+    assert.equal(await reviewer.inputValue(), 'Synthetic browser reviewer updated')
+    assert.equal(await reviewer.evaluate((el) => el === document.activeElement), true)
+    assert.equal(await page.locator('.delivery-confirmation').count(), 0)
     await preflight.click()
     await page.getByRole('heading', { name: '数量一致，等待人工决定', exact: true }).waitFor()
     await page.screenshot({ path: path.join(out, 'delivery-native-preflight.png'), fullPage: true })
