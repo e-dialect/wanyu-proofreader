@@ -213,6 +213,32 @@ test('candidate selection respects draft state and successful reviews clear only
   }
 })
 
+test('saving a new basis removes its submitted text while older unsubmitted drafts stay readable off page', async () => {
+  let items = [row()]
+  const api = fixture(
+    async () => ({ items }),
+    async () => {
+      items = []
+    }
+  )
+  await api.loadReviews()
+  const first = api.reviewDraft.value['row-a']
+  Object.assign(first, { canonical: 'ma⁵³', basis: '旧版原书释例' })
+  items = [row('source-si', 'si533')]
+  await api.loadReviews()
+  api.restartReview(items[0])
+  Object.assign(api.reviewDraft.value['row-a'], { canonical: 'si⁵³', basis: '新版原书释例' })
+  await api.saveReview(items[0])
+  const [archived] = api.offPageDrafts.value
+  assert.ok(archived, 'old basis must still be reachable outside the review queue')
+  assert.equal(archived.canonical, '')
+  assert.equal(archived.basis, '')
+  assert.deepEqual(archived.history, [
+    { canonical: 'ma⁵³', basis: '旧版原书释例', context: first.context }
+  ])
+  assert.equal(api.reviewRows.value.length, 0)
+})
+
 test('an older queue response cannot restore a row saved while it was off page', async () => {
   const decision = pending()
   const oldPage = pending()

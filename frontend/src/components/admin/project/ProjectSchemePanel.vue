@@ -186,12 +186,14 @@
         <details v-if="offPageDrafts.length" class="mb-3">
           <summary>查看暂不在本页的工作区草稿（{{ offPageDrafts.length }}）</summary>
           <div v-for="old in offPageDrafts" :key="old.id">
-            <p>
-              原值：{{ old.context?.source }} · {{ old.context?.sourceScheme }} →
-              {{ old.context?.targetScheme }} · 规则 {{ old.context?.ruleVersion }} / schema
-              {{ old.context?.schemaVersion }}
-            </p>
-            <p>旧写法：{{ old.canonical }}；旧依据：{{ old.basis }}</p>
+            <template v-if="old.canonical || old.basis">
+              <p>
+                原值：{{ old.context?.source }} · {{ old.context?.sourceScheme }} →
+                {{ old.context?.targetScheme }} · 规则 {{ old.context?.ruleVersion }} / schema
+                {{ old.context?.schemaVersion }}
+              </p>
+              <p>旧写法：{{ old.canonical }}；旧依据：{{ old.basis }}</p>
+            </template>
             <p v-for="(entry, index) in old.history" :key="index">
               此前草稿 {{ entry.context?.source }}：{{ entry.canonical }}；{{ entry.basis }}
             </p>
@@ -720,7 +722,12 @@ async function saveReview(row) {
       expectedBasis
     })
     if (!isCurrent()) return
-    delete reviewDraft.value[row.id]
+    if (draft.history.length) {
+      draft.canonical = ''
+      draft.basis = ''
+    } else {
+      delete reviewDraft.value[row.id]
+    }
     reviewRows.value = reviewRows.value.filter((item) => item.id !== row.id)
     schemeSuccess.value = `第 ${row.page_number} 条已记为「已复核」，重跑时不会被推回机器判断。`
     await loadReviews().catch(() => {})

@@ -111,7 +111,15 @@ const output =
     await page.getByText(/第 1 条已记为「已复核」/).waitFor()
     assert.equal(state.posts[1].expected_basis, 'basis-3')
     checks.explicitNewReview = true
-    assert.equal(await page.getByText(/查看暂不在本页的工作区草稿/).count(), 0)
+    const archive = page
+      .locator('details')
+      .filter({ has: page.getByText('查看暂不在本页的工作区草稿（1）', { exact: true }) })
+    await archive.locator('summary').click()
+    await archive.getByText('此前草稿 ma533：ge533；synthetic ma533 evidence').waitFor()
+    await archive.getByText('此前草稿 si533：de533；synthetic si533 fresh evidence').waitFor()
+    assert.doesNotMatch(await archive.innerText(), /tu533|bu533/)
+    assert.equal(await archive.getByRole('textbox').count(), 0)
+    checks.olderDraftsRemainReadOnly = true
     checks.submittedDraftCleared = true
     await fs.writeFile(
       path.join(output, 'report.json'),
