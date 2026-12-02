@@ -56,7 +56,7 @@ function fixture(request, decide = async () => {}) {
   })
   return new Function(
     'scope',
-    `with(scope){${source};return {loadReviews,saveReview,restartReview,reviewDraft,reviewRows,schemeSuccess,schemeError,offPageDrafts,dispose:()=>disposed=true}}`
+    `with(scope){${source};return {loadReviews,saveReview,chooseCandidate,restartReview,reviewDraft,reviewRows,schemeSuccess,schemeError,offPageDrafts,dispose:()=>disposed=true}}`
   )(env)
 }
 
@@ -179,4 +179,36 @@ test('409 followed by failed refresh cannot relabel an old source as current', a
   assert.equal(draft.stale, true)
   assert.equal(draft.canonical, 'ge533')
   assert.equal(drafts.canSubmitNormalizationDraft(draft, row()), false)
+})
+
+test('candidate selection respects draft state and successful reviews clear only the saved drafts', async () => {
+  let items = [row(), { ...row(), id: 'row-b' }]
+  const api = fixture(
+    async () => ({ items }),
+    async (id) => {
+      items = items.filter((item) => item.id !== id)
+    }
+  )
+  await api.loadReviews()
+  api.reviewDraft.value['off-page'] = { canonical: '保留', basis: '未提交' }
+  for (const item of [...api.reviewRows.value]) {
+    const draft = api.reviewDraft.value[item.id]
+    draft.stale = true
+    api.chooseCandidate(item, 'a⁵³')
+    assert.equal(draft.canonical, '')
+    draft.stale = false
+    item.review_ready = false
+    api.chooseCandidate(item, 'a⁵³')
+    assert.equal(draft.canonical, '')
+    item.review_ready = true
+    api.chooseCandidate(item, 'a⁵³')
+    assert.equal(draft.canonical, 'a⁵³')
+    draft.basis = '对照原书'
+    await api.saveReview(item)
+    assert.equal(api.reviewDraft.value[item.id], undefined)
+    assert.deepEqual(
+      api.offPageDrafts.value.map((d) => d.id),
+      ['off-page']
+    )
+  }
 })

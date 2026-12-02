@@ -243,9 +243,26 @@
                       经过规则：{{ row.normalization_trace.join(' → ') }}
                     </p>
                   </details>
-                  <p v-if="row.candidates.length" class="text-sm text-muted">
-                    候选：{{ row.candidates.join(' / ') }}
-                  </p>
+                  <div
+                    v-if="row.candidates.length"
+                    class="flex flex-wrap items-center gap-2"
+                    role="group"
+                    aria-label="候选记音"
+                  >
+                    <span class="text-sm">候选记音</span>
+                    <AppButton
+                      v-for="candidate in row.candidates"
+                      :key="candidate"
+                      size="sm"
+                      :aria-pressed="reviewDraft[row.id].canonical === candidate"
+                      :variant="
+                        reviewDraft[row.id].canonical === candidate ? 'primary' : 'secondary'
+                      "
+                      :disabled="reviewBusy || reviewLocked(row) || reviewDraft[row.id].stale"
+                      @click="chooseCandidate(row, candidate)"
+                      >{{ candidate }}</AppButton
+                    >
+                  </div>
                   <p v-if="reviewBlocked(row)" class="scheme-rule-unavailable" role="status">
                     {{ reviewBlocked(row) }}
                   </p>
@@ -679,6 +696,10 @@ let reviewSaveGeneration = 0
 function restartReview(row) {
   if (!reviewLocked(row)) restartNormalizationDraft(reviewDraft.value[row.id], row)
 }
+function chooseCandidate(row, candidate) {
+  const draft = reviewDraft.value[row.id]
+  if (draft && !reviewBusy.value && !reviewLocked(row) && !draft.stale) draft.canonical = candidate
+}
 async function saveReview(row) {
   const draft = reviewDraft.value[row.id]
   if (reviewBusy.value || reviewLocked(row) || !canSubmitNormalizationDraft(draft, row)) return
@@ -699,7 +720,17 @@ async function saveReview(row) {
       basis: draft.basis.trim(),
       expectedBasis
     })
-    if (!isCurrent()) return
+    if (
+      disposed ||
+      generation !== reviewSaveGeneration ||
+      reviewDraft.value[row.id] !== draft ||
+      draft.expectedBasis !== expectedBasis
+    )
+      return
+    const visible = reviewRows.value.some((item) => item.id === row.id)
+    delete reviewDraft.value[row.id]
+    if (!visible) return
+    reviewRows.value = reviewRows.value.filter((item) => item.id !== row.id)
     schemeSuccess.value = `第 ${row.page_number} 条已记为「已复核」，重跑时不会被推回机器判断。`
     await loadReviews().catch(() => {})
   } catch (e) {
