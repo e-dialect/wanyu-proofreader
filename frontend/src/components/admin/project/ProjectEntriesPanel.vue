@@ -190,7 +190,7 @@
           class="form-control"
           placeholder="条号，如 1-33 或 1,3,5-8"
           aria-label="按完整列表范围选择条目"
-          @keydown.enter.prevent="selectByRange"
+          @keydown.enter="handleRangeEnter"
           :disabled="mutatingRows"
         />
         <AppButton
@@ -690,6 +690,11 @@ const entryPageSizes = [10, 25, 50, 100].map((value) => ({
 function changePageSize(value) {
   listPageSize.value = Number(value)
   queueListQuery()
+}
+function handleRangeEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  selectByRange()
 }
 function toggleBatchMode() {
   if (mutatingRows.value || importJob.value) return

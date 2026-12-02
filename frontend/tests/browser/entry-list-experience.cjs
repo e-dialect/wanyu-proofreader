@@ -229,6 +229,17 @@ async function api(endpoint, token, body, method = 'POST') {
     await section.getByRole('button', { name: '批量选择', exact: true }).click()
     const range = section.getByRole('textbox', { name: '按完整列表范围选择条目' })
     await range.fill('1,3')
+    const composingEnterAllowed = await range.evaluate((input) =>
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          isComposing: true,
+          bubbles: true,
+          cancelable: true
+        })
+      )
+    )
+    assert.equal(composingEnterAllowed, true, 'accepting IME input must not submit the range')
     await range.press('Enter')
     await section.getByText('已按范围选择 2 条待校对条目。', { exact: true }).waitFor()
     assert.equal(await section.locator('tbody input:checked').count(), 2)
