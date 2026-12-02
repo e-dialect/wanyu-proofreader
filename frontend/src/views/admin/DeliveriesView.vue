@@ -568,7 +568,7 @@ import { getAdoptionBatch, listAdoptionBatches } from '@/services/adoptionServic
 import ProjectWorkspaceNav from '@/components/admin/project/ProjectWorkspaceNav.vue'
 import ProjectSourcePicker from '@/components/admin/project/ProjectSourcePicker.vue'
 import BatchReportReturn from '@/components/admin/project/BatchReportReturn.vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   appendDeliveryEvent,
   checkDelivery,
@@ -605,6 +605,8 @@ const workspace = createDeliveryWorkspace({
     createAdoptionDelivery
   }
 })
+// Browser history can switch adoption batches even while the picker is disabled.
+onBeforeRouteUpdate((to, from) => !workspace.busy.value || !preservesDeliveryPreparation(to, from))
 const {
   dirty,
   accessLost,

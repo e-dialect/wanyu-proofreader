@@ -140,8 +140,44 @@ const { chromium } = require('playwright')
     // Actual generation remains a synthetic human-action fixture, never a real
     // release approval. The persisted contract still says human_required.
     await page.locator('.delivery-confirmation input[type="checkbox"]').check()
-    await page.getByRole('button', { name: /生成交付包/ }).click()
+    const generateEndpoint = '**/api/fangji/projects/*/deliveries/from-adoption'
+    let releaseResponse
+    const responseGate = new Promise((resolve) => {
+      releaseResponse = resolve
+    })
+    await page.route(generateEndpoint, async (route) => {
+      const response = await route.fetch()
+      await responseGate
+      await route.fulfill({ response })
+    })
+    try {
+      const started = page.waitForRequest(generateEndpoint)
+      await page.getByRole('button', { name: /生成交付包/ }).click()
+      await started
+      // The forward entry still points to the other batch selected before preflight.
+      const before = page.url()
+      await page.evaluate(() => {
+        window.deliveryHistoryVisits = []
+        window.addEventListener('popstate', () => window.deliveryHistoryVisits.push(location.href))
+        history.forward()
+      })
+      await page.waitForFunction(
+        ({ before, alternativeId }) =>
+          window.deliveryHistoryVisits.some(
+            (url) => new URL(url).searchParams.get('adoption') === alternativeId
+          ) && window.deliveryHistoryVisits.at(-1) === before,
+        { before, alternativeId }
+      )
+      assert.equal(new URL(page.url()).searchParams.get('adoption'), batch.id)
+      assert.equal(
+        await page.locator('.delivery-confirmation input[type="checkbox"]').isChecked(),
+        true
+      )
+    } finally {
+      releaseResponse()
+    }
     await page.waitForURL((url) => isDeliveryDetail(url, 'summary'))
+    await page.unroute(generateEndpoint)
     await page.getByRole('button', { name: '下载交付包', exact: true }).waitFor()
     const generatedURL = new URL(page.url())
     const generatedPackage = generatedURL.searchParams.get('package')
