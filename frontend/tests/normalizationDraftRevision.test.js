@@ -212,3 +212,28 @@ test('candidate selection respects draft state and successful reviews clear only
     )
   }
 })
+
+test('an older queue response cannot restore a row saved while it was off page', async () => {
+  const decision = pending()
+  const oldPage = pending()
+  const item = row()
+  let result = { items: [item], page: 1 }
+  const api = fixture(
+    async () => result,
+    () => decision.promise
+  )
+  await api.loadReviews()
+  Object.assign(api.reviewDraft.value[item.id], { canonical: 'ma⁵³', basis: '原书' })
+  const saving = api.saveReview(item)
+  result = { items: [], page: 2 }
+  await api.loadReviews()
+  result = oldPage.promise
+  const previousLoad = api.loadReviews()
+  result = { items: [], page: 1 }
+  decision.resolve({})
+  await saving
+  oldPage.resolve({ items: [item], page: 1 })
+  await previousLoad
+  assert.deepEqual(api.reviewRows.value, [])
+  assert.equal(api.reviewDraft.value[item.id], undefined)
+})

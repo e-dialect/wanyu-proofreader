@@ -709,8 +709,7 @@ async function saveReview(row) {
     !disposed &&
     generation === reviewSaveGeneration &&
     reviewDraft.value[row.id] === draft &&
-    draft.expectedBasis === expectedBasis &&
-    reviewRows.value.some((item) => item.id === row.id && item.expected_basis === expectedBasis)
+    draft.expectedBasis === expectedBasis
   reviewBusy.value = true
   schemeError.value = ''
   schemeSuccess.value = ''
@@ -720,16 +719,8 @@ async function saveReview(row) {
       basis: draft.basis.trim(),
       expectedBasis
     })
-    if (
-      disposed ||
-      generation !== reviewSaveGeneration ||
-      reviewDraft.value[row.id] !== draft ||
-      draft.expectedBasis !== expectedBasis
-    )
-      return
-    const visible = reviewRows.value.some((item) => item.id === row.id)
+    if (!isCurrent()) return
     delete reviewDraft.value[row.id]
-    if (!visible) return
     reviewRows.value = reviewRows.value.filter((item) => item.id !== row.id)
     schemeSuccess.value = `第 ${row.page_number} 条已记为「已复核」，重跑时不会被推回机器判断。`
     await loadReviews().catch(() => {})
