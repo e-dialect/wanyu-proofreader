@@ -1219,8 +1219,7 @@ function handleArbitrationShortcut(event) {
     loading.value ||
     submitting.value ||
     submitted.value ||
-    !caseData.value ||
-    (verificationData.value?.completion?.needs_review && !reviewSourceChecked.value)
+    !caseData.value
   )
     return
   event.preventDefault()
