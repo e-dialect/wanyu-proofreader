@@ -76,14 +76,9 @@
           class="arbitration-queue-step"
           aria-label="下一条"
           :disabled="
-            queueState !== 'ready' ||
-            !queueData?.next ||
-            submitting ||
-            loading ||
-            submitted ||
-            unresolvedHeaders.length > 0
+            queueState !== 'ready' || !queueData?.next || submitting || loading || submitted
           "
-          @click="navigateQueue(queueData.next, true)"
+          @click="navigateQueue(queueData.next)"
         >
           <span class="arbitration-queue-label">下一条</span><AppIcon name="arrow" />
         </AppButton>
@@ -414,6 +409,18 @@
             <button class="btn btn-secondary" :disabled="submitting" @click="saveProgress(true)">
               暂缓本条完成
             </button>
+            <AppButton
+              v-if="
+                !verificationMode &&
+                verificationData?.progress?.payload?.deferred &&
+                queueState === 'ready' &&
+                queueData?.next
+              "
+              :disabled="submitting || loading || submitted"
+              @click="navigateQueue(queueData.next)"
+            >
+              处理下一条
+            </AppButton>
           </div>
           <div class="form-group">
             <label class="form-label" for="arbitration-note"
@@ -427,7 +434,9 @@
               placeholder="记录选择依据、疑难点或需要后续统一的校对规范"
             ></textarea>
           </div>
-          <div v-if="submitError" class="alert alert-error" role="alert">{{ submitError }}</div>
+          <div v-if="submitError && !reviewingSubmission" class="alert alert-error" role="alert">
+            {{ submitError }}
+          </div>
           <div class="arbitration-submit-actions">
             <p>
               <strong v-if="unresolvedHeaders.length"
@@ -501,17 +510,34 @@
       {{ sourceCount('custom') }} 个经过手工编辑。
     </p>
     <label class="form-label"
-      ><input v-model="reviewSourceChecked" type="checkbox" /> 我已逐字段对照本条当前来源
-      PDF（依据变更时必须重新确认）</label
+      ><input
+        v-model="reviewSourceChecked"
+        type="checkbox"
+        :required="verificationData?.completion?.needs_review"
+        :disabled="submitting"
+      />
+      我已逐字段对照本条当前来源 PDF<span v-if="verificationData?.completion?.needs_review"
+        >（必填，依据已变更）</span
+      ></label
     >
     <p class="text-sm text-muted">提交后条目进入“校对完成”，该操作不能在当前界面撤回。</p>
+    <p v-if="submitError" class="alert alert-error" role="alert">{{ submitError }}</p>
     <template #actions>
-      <button type="button" class="btn btn-secondary" @click="closeSubmitReview">继续检查</button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        :disabled="submitting"
+        @click="closeSubmitReview"
+      >
+        继续检查
+      </button>
       <button
         autofocus
         type="button"
         class="btn btn-success"
-        :disabled="submitting"
+        :disabled="
+          submitting || (verificationData?.completion?.needs_review && !reviewSourceChecked)
+        "
         @click="submitFinal"
       >
         {{ submitting ? '正在保存…' : verificationMode ? '确认完成核验' : '确认完成仲裁' }}
@@ -733,12 +759,8 @@ function arbitrationTarget(project, page) {
     : path
 }
 
-async function navigateQueue(item, forward = false) {
+async function navigateQueue(item) {
   if (!item || submitting.value || loading.value) return
-  if (forward && unresolvedHeaders.value.length) {
-    submitError.value = '请先逐字段确认差异，再进入下一条。'
-    return
-  }
   await router.push(arbitrationTarget(projectId.value, item.id))
 }
 
@@ -1197,7 +1219,8 @@ function handleArbitrationShortcut(event) {
     loading.value ||
     submitting.value ||
     submitted.value ||
-    !caseData.value
+    !caseData.value ||
+    (verificationData.value?.completion?.needs_review && !reviewSourceChecked.value)
   )
     return
   event.preventDefault()
@@ -1239,7 +1262,8 @@ async function submitFinal() {
     unresolvedHeaders.value.length ||
     submitted.value ||
     loading.value ||
-    !caseData.value
+    !caseData.value ||
+    (verificationData.value?.completion?.needs_review && !reviewSourceChecked.value)
   )
     return
   const version = caseVersion
@@ -1276,7 +1300,6 @@ async function submitFinal() {
     else await continueAfterSubmit()
   } catch (e) {
     if (!isCurrent()) return
-    reviewingSubmission.value = false
     submitError.value = getPbMessage(e, '仲裁提交失败')
   } finally {
     if (isCurrent()) submitting.value = false

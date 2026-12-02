@@ -207,7 +207,7 @@ async function main() {
         true
       )
       assert.equal(
-        await queue.getByRole('button', { name: '下一条', exact: true }).isDisabled(),
+        await queue.getByRole('button', { name: '下一条', exact: true }).isEnabled(),
         true
       )
       await page.screenshot({ path: path.join(output, `${width}-queue.png`), fullPage: true })
@@ -267,7 +267,11 @@ async function main() {
           .click()
       }
       await submit()
-      await page.getByRole('alert').filter({ hasText: '合成提交失败' }).waitFor()
+      await page
+        .getByRole('dialog')
+        .getByRole('alert')
+        .filter({ hasText: '合成提交失败' })
+        .waitFor()
       assert.equal(
         await page.locator('#arbitration-note').inputValue(),
         '合成第一条说明，不得带入下一条'
@@ -278,7 +282,10 @@ async function main() {
       })
       failSubmit = false
       failQueue = true
-      await submit()
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: '确认完成仲裁', exact: true })
+        .click()
       await page.getByText('本条仲裁已保存；加载后续队列失败，请重试继续。').waitFor()
       assert.equal(submissions, 2)
       await page.screenshot({ path: path.join(output, `${width}-queue-error.png`), fullPage: true })
