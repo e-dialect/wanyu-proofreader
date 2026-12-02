@@ -117,7 +117,9 @@ const output =
     await archive.locator('summary').click()
     await archive.getByText('此前草稿 ma533：ge533；synthetic ma533 evidence').waitFor()
     await archive.getByText('此前草稿 si533：de533；synthetic si533 fresh evidence').waitFor()
-    assert.doesNotMatch(await archive.innerText(), /tu533|bu533/)
+    assert.match(await archive.innerText(), /规则 rule-1 \/ schema 2/)
+    assert.match(await archive.innerText(), /规则 rule-2 \/ schema 2/)
+    assert.doesNotMatch(await archive.innerText(), /tu533|bu533|规则 rule-3/)
     assert.equal(await archive.getByRole('textbox').count(), 0)
     checks.olderDraftsRemainReadOnly = true
     checks.submittedDraftCleared = true

@@ -196,6 +196,10 @@
             </template>
             <p v-for="(entry, index) in old.history" :key="index">
               此前草稿 {{ entry.context?.source }}：{{ entry.canonical }}；{{ entry.basis }}
+              <span v-if="entry.context">
+                · {{ entry.context.sourceScheme }} → {{ entry.context.targetScheme }} · 规则
+                {{ entry.context.ruleVersion }} / schema {{ entry.context.schemaVersion }}
+              </span>
             </p>
             <p>
               草稿只供查看；返回对应条目并核对当前依据后才能提交。关闭此工作区前请自行保留需要的文字。
