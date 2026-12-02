@@ -633,7 +633,11 @@ async function main() {
         await page.getByText('正在加载原文…', { exact: true }).waitFor()
         await page.getByText('PDF 第 6 页', { exact: true }).waitFor()
         assert.equal(await source.evaluate((el) => el === document.activeElement), true)
-        assert.equal(await page.locator('.pdf-page-image').count(), 0)
+        assert.equal(await page.locator('.pdf-viewer[inert] .pdf-page-image').count(), 1)
+        assert.equal(
+          await page.locator('.pdf-viewer').evaluate((el) => getComputedStyle(el).opacity),
+          '0'
+        )
         await field.focus()
         images.release()
         await page.getByRole('img', { name: '原文页面', exact: true }).waitFor()
@@ -650,6 +654,30 @@ async function main() {
 
         await local.press('Enter')
         await page.getByRole('img', { name: '本条原文局部' }).waitFor()
+        await page.getByRole('button', { name: '整页', exact: true }).click()
+        await page.locator('.pdf-display-options > summary').click()
+        await page.getByRole('button', { name: '旋转 90°' }).click()
+        await page.getByRole('button', { name: '全屏', exact: true }).click()
+        for (let i = 0; i < 2; i++)
+          await page.getByRole('button', { name: '放大', exact: true }).click()
+        for (const label of ['下一页原文', '上一页原文']) {
+          await page.getByRole('button', { name: label }).click()
+          await page.locator('.pdf-transition-mask').waitFor({ state: 'hidden' })
+          assert.equal(
+            await page.getByRole('spinbutton', { name: '原文缩放百分比' }).inputValue(),
+            '150'
+          )
+          assert.equal(
+            await page.locator('.pdf-viewer').evaluate((el) => el === document.fullscreenElement),
+            true
+          )
+          assert.match(
+            await page.locator('.pdf-page-image').getAttribute('style'),
+            /rotate\(90deg\)/
+          )
+        }
+        await page.getByRole('button', { name: '适合宽度' }).click()
+        assert.match(await page.locator('.pdf-page-image').getAttribute('style'), /rotate\(90deg\)/)
       },
       false,
       configurePageImages
