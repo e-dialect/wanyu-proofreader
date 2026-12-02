@@ -23,7 +23,7 @@ export function useStructuredRow() {
   const editedText = ref('')
 
   function hydrateForProofread(page) {
-    const ocrObj = safeParseRowJson(page?.ocr_row_json) || { '内容': page?.ocr_text || '' }
+    const ocrObj = safeParseRowJson(page?.ocr_row_json) || { 内容: page?.ocr_text || '' }
     const headers = orderedRowHeaders(page, ocrObj)
 
     rowHeaders.value = headers.length ? headers : ['内容']
@@ -40,10 +40,10 @@ export function useStructuredRow() {
   }
 
   function hydrateForReview(page) {
-    const ocrObj = safeParseRowJson(page?.ocr_row_json) || { '内容': page?.ocr_text || '' }
+    const ocrObj = safeParseRowJson(page?.ocr_row_json) || { 内容: page?.ocr_text || '' }
     const proofObj = safeParseRowJson(page?.proofread_row_json) || {
       ...ocrObj,
-      '内容': page?.proofread_text || ocrObj['内容'] || ''
+      内容: page?.proofread_text || ocrObj['内容'] || ''
     }
     const headers = orderedRowHeaders(page, ocrObj)
 
