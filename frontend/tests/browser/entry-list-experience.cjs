@@ -252,7 +252,9 @@ async function api(endpoint, token, body, method = 'POST') {
     await page.keyboard.press('Escape')
     await section.getByRole('button', { name: '第 1 条的更多操作', exact: true }).click()
     assert.equal(
-      await page.getByRole('menuitem', { name: '上移', exact: true }).getAttribute('aria-disabled'),
+      await page
+        .getByRole('menuitem', { name: '上移（已在待校对队首）', exact: true })
+        .getAttribute('aria-disabled'),
       'true'
     )
     await page.getByRole('menuitem', { name: '设置质量状态', exact: true }).click()
