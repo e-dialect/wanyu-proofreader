@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { insertTextAtSelection } from '../lib/textareaEdit.js'
 import { safeParseRowJson, orderedRowHeaders } from '../lib/structuredRow.js'
 
 export { safeParseRowJson, orderedRowHeaders }
@@ -11,16 +12,7 @@ export function composeRowText(headers, rowObj) {
     .trim()
 }
 
-export function insertTextAtSelection(currentValue, insertedText, start, end = start) {
-  const current = String(currentValue ?? '')
-  const inserted = String(insertedText ?? '')
-  const safeStart = Number.isInteger(start) ? Math.max(0, Math.min(current.length, start)) : current.length
-  const safeEnd = Number.isInteger(end) ? Math.max(safeStart, Math.min(current.length, end)) : safeStart
-  return {
-    value: current.slice(0, safeStart) + inserted + current.slice(safeEnd),
-    cursor: safeStart + inserted.length
-  }
-}
+export { insertTextAtSelection }
 
 export function useStructuredRow() {
   const rowHeaders = ref([])

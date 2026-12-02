@@ -71,6 +71,95 @@ async function checkBatchReturn(page, trigger, dialog) {
   assert.deepEqual(attempts, ['queued1', 'queued2', 'queued2'])
 }
 
+async function checkRawLineEndings(browser, admin) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const raw = '甲\r\n乙\n丙\r丁'
+  const imported = { ...row, 读音: raw }
+  const task = { ...record('page1'), ocr_row_json: JSON.stringify(imported) }
+  await installReviewRoutes(page)
+  await page.route('**/pages/page1/task', (route) => route.fulfill({ json: task }))
+  await page.route('**/pages/page1/claim', (route) =>
+    route.fulfill({
+      json: { ...task, leaseToken: 'synthetic-crlf-lease', leaseExpiresAt: '2099-01-01T00:00:00Z' }
+    })
+  )
+  await page.route('**/pages/page1/arbitration', (route) =>
+    route.fulfill({
+      json: {
+        page: task,
+        mode: 'arbitration',
+        attempts: [
+          { id: 'a', pass_no: 1, row_json: JSON.stringify(imported) },
+          { id: 'b', pass_no: 2, row_json: JSON.stringify({ ...row, 读音: '另' }) }
+        ]
+      }
+    })
+  )
+  await page.route('**/source-judgments', (route) => route.fulfill({ json: { judgments: [] } }))
+  await page.goto(base + '/tests/fixtures/review.html' + (admin ? '?admin' : ''))
+  const input = page.getByRole('textbox', { name: admin ? '读音的最终仲裁结果' : '读音 校对结果' })
+  await input.waitFor()
+  assert.equal(await input.inputValue(), '甲\n乙\n丙\n丁')
+  await page.getByRole('button', { name: '字符键盘', exact: true }).click()
+  const key = page.getByRole('button', { name: '插入字符 ɑ', exact: true })
+  async function assertSaved(expected) {
+    if (admin) {
+      const payload = page.waitForRequest(
+        (r) => r.url().endsWith('/source-judgments') && r.method() === 'POST'
+      )
+      await page.getByRole('button', { name: '保存判断与进度' }).click()
+      assert.equal((await payload).postDataJSON().row.读音, expected)
+      await page.waitForFunction(
+        () =>
+          ![...document.querySelectorAll('button')].find(
+            (b) => b.textContent.trim() === '保存判断与进度'
+          )?.disabled
+      )
+    } else {
+      await input.press('ControlOrMeta+s')
+      const saved = await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('fangji:task-draft:v1:fixture-user:page1'))
+      )
+      // Undo to the exact source removes a now-redundant local draft.
+      if (expected === raw) assert.equal(saved, null)
+      else assert.equal(saved?.row?.读音, expected)
+    }
+  }
+  for (const [start, end, expected] of [
+    [3, 3, '甲\r\n乙ɑ\n丙\r丁'],
+    [1, 4, '甲ɑ丙\r丁']
+  ]) {
+    await input.focus()
+    await input.evaluate(
+      (el, [a, b]) => {
+        el.setSelectionRange(a, b)
+        el.dispatchEvent(new Event('select'))
+      },
+      [start, end]
+    )
+    await key.click()
+    await assertSaved(expected)
+    await input.press('ControlOrMeta+z')
+    await assertSaved(raw)
+    await input.press('ControlOrMeta+Shift+z')
+    await assertSaved(expected)
+    await input.press('ControlOrMeta+z')
+    await assertSaved(raw)
+  }
+  await page.evaluate(() => {
+    document.execCommand = () => false
+  })
+  await input.focus()
+  await input.evaluate((el) => {
+    el.setSelectionRange(3, 3)
+    el.dispatchEvent(new Event('select'))
+  })
+  await key.click()
+  await assertSaved('甲\r\n乙ɑ\n丙\r丁')
+  assert.equal(await input.evaluate((el) => el.selectionEnd), 4)
+  await page.close()
+}
+
 async function main() {
   await fs.mkdir(output, { recursive: true })
   const browser = await chromium.launch({
@@ -79,6 +168,15 @@ async function main() {
   })
   const results = []
   try {
+    await checkRawLineEndings(browser, false)
+    await checkRawLineEndings(browser, true)
+    results.push({
+      rawLineEndings: true,
+      proofreadDraft: true,
+      arbitrationPayload: true,
+      undoRedo: true,
+      unsupportedCommandFallback: true
+    })
     const noticePage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     await installReviewRoutes(noticePage)
     let releaseNotice

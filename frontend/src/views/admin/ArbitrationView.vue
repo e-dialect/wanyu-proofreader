@@ -353,10 +353,10 @@
                     isResolved(header) ? resolutionLabel(header) : '待确认采用'
                   }}</span>
                 </div>
-                <textarea
+                <RawTextArea
                   :inputmode="inputMode"
                   :readonly="submitting || (mobile && overview)"
-                  :ref="(element) => setTextareaRef(header, element)"
+                  :set-element="(element) => setTextareaRef(header, element)"
                   v-model="finalRow[header]"
                   :lang="fieldValueLanguage(header) || undefined"
                   class="form-control"
@@ -367,7 +367,7 @@
                   @keyup="rememberSelection(header, $event)"
                   @click="rememberSelection(header, $event)"
                   @input="onFinalInput(header)"
-                ></textarea>
+                />
               </div>
               <section
                 v-if="verificationData"
@@ -522,7 +522,8 @@
 </template>
 
 <script setup>
-import { insertTextareaText } from '@/lib/textareaEdit'
+import RawTextArea from '@/components/editor/RawTextArea.vue'
+import { insertTextareaText, insertTextAtSelection } from '@/lib/textareaEdit'
 import AppFieldValue from '@/components/AppFieldValue.vue'
 import { fieldValueLanguage } from '@/lib/fieldValue'
 import { compareArbitrationValues, diffCodePoints } from '@/lib/arbitrationDiff'
@@ -1151,13 +1152,16 @@ async function insertText(text) {
     activeSelection.value.field === header
       ? activeSelection.value
       : fieldSelections.get(header) || {}
-  const start = Number.isInteger(selection.start) ? selection.start : current.length
-  const end = Number.isInteger(selection.end) ? selection.end : start
-  if (!insertTextareaText(textareaRefs.get(header), text, start, end)) {
-    finalRow[header] = `${current.slice(0, start)}${text}${current.slice(end)}`
+  const textarea = textareaRefs.get(header)
+  let cursor
+  if (insertTextareaText(textarea, text, selection.start, selection.end)) {
+    cursor = textarea.selectionEnd
+  } else {
+    const result = insertTextAtSelection(current, text, selection.start, selection.end)
+    finalRow[header] = result.value
+    cursor = result.cursor
     onFinalInput(header)
   }
-  const cursor = start + text.length
   await nextTick()
   const target = textareaRefs.get(header)
   target?.focus({ preventScroll: true })
