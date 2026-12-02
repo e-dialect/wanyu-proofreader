@@ -303,6 +303,7 @@ regression(
       await selectByRange()
       return { selected: selectedPendingIds.value, calls, error: mutationError.value }
     }
+    assert.deepEqual((await runRange(dense, '   ')).calls, [])
     assert.deepEqual((await runRange(dense, '2')).selected, [])
     assert.deepEqual((await runRange(dense, '3')).selected, ['c'])
     assert.deepEqual((await runRange(dense, '1,3')).selected, ['a', 'c'])
@@ -360,7 +361,7 @@ regression(
     )
     const toggleBody = source.slice(
       source.indexOf('  async function toggleSelectAllPending()'),
-      source.indexOf('  function canMoveUp')
+      source.indexOf('  const knownPendingBounds')
     )
     const selectedAll = ref([])
     const toggleSelectAllPending = new Function(
@@ -388,6 +389,50 @@ regression(
     await toggleSelectAllPending()
     assert.deepEqual(selectedAll.value, ['a', 'c'])
     assert.equal(pendingCalls[0].filter, 'project="p1" && status="pending"')
+    const displayed = ref({ page: 1 })
+    const mutationError = ref('')
+    const pendingState = new Function(
+      'displayedListQuery',
+      'pages',
+      'serverTotalPages',
+      'computed',
+      'isPending',
+      'PAGE_STATUS',
+      'mutatingRows',
+      'importJob',
+      'clearMutationFeedback',
+      'pendingOperationRows',
+      'mutationError',
+      source.slice(
+        source.indexOf('  const knownPendingBounds'),
+        source.indexOf('  async function selectByRange')
+      ) + '; return {moveBlockReason, movePendingRow}'
+    )(
+      displayed,
+      ref(dense),
+      ref(1),
+      (read) => ({
+        get value() {
+          return read()
+        }
+      }),
+      (row) => row.status === 'pending',
+      { PENDING: 'pending' },
+      ref(false),
+      ref(''),
+      () => {},
+      async () => [dense[2]],
+      mutationError
+    )
+    assert.match(pendingState.moveBlockReason(dense[1], -1), /仅待校对/)
+    assert.match(pendingState.moveBlockReason(dense[0], -1), /队首/)
+    assert.match(pendingState.moveBlockReason(dense[2], 1), /队尾/)
+    displayed.value.q = '搜索'
+    assert.equal(pendingState.moveBlockReason(dense[2], 1), '')
+    await pendingState.movePendingRow(dense[0].id, -1)
+    assert.match(mutationError.value, /不在待校对队列/)
+    await pendingState.movePendingRow(dense[2].id, 1)
+    assert.match(mutationError.value, /队尾/)
   }
 )
 

@@ -227,6 +227,11 @@ async function api(endpoint, token, body, method = 'POST') {
       }
     })
     await section.getByRole('button', { name: '批量选择', exact: true }).click()
+    const range = section.getByRole('textbox', { name: '按完整列表范围选择条目' })
+    await range.fill('1,3')
+    await range.press('Enter')
+    await section.getByText('已按范围选择 2 条待校对条目。', { exact: true }).waitFor()
+    assert.equal(await section.locator('tbody input:checked').count(), 2)
     await section.getByRole('button', { name: '全选待校对', exact: true }).click()
     await page.waitForFunction(
       () => document.querySelectorAll('#project-entries input[type=checkbox]:checked').length === 4
