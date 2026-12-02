@@ -719,10 +719,13 @@ test('production route watcher clears old drafts, loads the new route and stops 
 test('switching adoption preserves preparation inputs, invalidates authorization to generate, and ignores late responses', async () => {
   const slow = deferred()
   const state = fixture({
+    listAdoptionBatches: async (_id, { page }) => ({ page, totalPages: 3, batches: [] }),
     getAdoptionBatch: async (id) =>
       id === 'slow' ? slow.promise : { id, project: 'project-1', status: 'confirmed' }
   })
   await state.navigate({ view: 'prepare' })
+  await new Promise((resolve) => setImmediate(resolve))
+  await state.loadAdoptions(2)
   const before = { ...state.route, query: { ...state.route.query } }
   state.reviewer.value = '核查者'
   state.previous.value = '旧包'
@@ -738,6 +741,7 @@ test('switching adoption preserves preparation inputs, invalidates authorization
   slow.resolve({ id: 'slow', project: 'project-1', status: 'confirmed' })
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(state.nativeBatch.value.id, 'current')
+  assert.equal(state.adoptionPage.value, 2, 'changing batch keeps the active picker page')
   assert.deepEqual(
     [state.reviewer.value, state.previous.value, state.changeReason.value],
     ['核查者', '旧包', '重发原因']

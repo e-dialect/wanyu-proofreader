@@ -385,7 +385,7 @@ export function createDeliveryWorkspace({
           throw Object.assign(new Error('请选择本项目已确认的编选批次'), { invalidDetail: true })
       }
       if (!isCurrent()) return
-      if (nativeDeliveryEnabled && view.value === 'prepare') await loadAdoptions()
+      if (nativeDeliveryEnabled && view.value === 'prepare') await loadAdoptions(adoptionPage.value)
       if (!isCurrent() || id !== projectId.value) return
       items.value = data.items
       metrics.value = data.metrics
