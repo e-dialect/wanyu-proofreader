@@ -9,8 +9,12 @@
           >
           <span v-else>项目总数暂不可用</span>
           <span
-            >项目校对完成 <strong>{{ hasLoadedPageStats ? pageStats.approved : '—' }}</strong
-            ><template v-if="hasLoadedPageStats"> · {{ approvedPct }}%</template></span
+            >项目校对完成
+            <strong>{{ hasLoadedPageStats ? pageStats.approved : '—' }}</strong><template
+              v-if="hasLoadedPageStats"
+            >
+              · {{ approvedPct }}%</template
+            ></span
           >
           <span
             >项目待仲裁
@@ -186,6 +190,7 @@
           class="form-control"
           placeholder="条号，如 1-33 或 1,3,5-8"
           aria-label="按完整列表范围选择条目"
+          @keydown.enter="handleRangeEnter"
           :disabled="mutatingRows"
         />
         <AppButton
@@ -384,8 +389,7 @@
           <td class="entry-progress-cell">
             <span :class="statusBadgeClass(pg.status)" class="badge">{{
               statusLabel(pg.status)
-            }}</span
-            ><small
+            }}</span><small
               >{{ pg.proofread_count || 0 }} /
               {{ project?.required_proofreads || 2 }} 份独立结果</small
             ><small v-if="pg.expand?.proofreader">{{
@@ -543,8 +547,7 @@ const {
   allPendingSelected,
   applyListQuery,
   approvedPct,
-  canMoveDown,
-  canMoveUp,
+  moveBlockReason,
   changeListPage,
   closeQualityDialog,
   contentEditTarget,
@@ -688,6 +691,11 @@ function changePageSize(value) {
   listPageSize.value = Number(value)
   queueListQuery()
 }
+function handleRangeEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  selectByRange()
+}
 function toggleBatchMode() {
   if (mutatingRows.value || importJob.value) return
   if (batchMode.value) clearSelection()
@@ -699,10 +707,17 @@ function rowActions(page) {
     { label: '设置质量状态', action: 'quality', disabled: mutatingRows.value }
   ]
   if (!importJob.value) {
-    actions.push(
-      { label: '上移', action: 'up', disabled: !canMoveUp(page.id) || mutatingRows.value },
-      { label: '下移', action: 'down', disabled: !canMoveDown(page.id) || mutatingRows.value }
-    )
+    for (const [label, action, direction] of [
+      ['上移', 'up', -1],
+      ['下移', 'down', 1]
+    ]) {
+      const reason = moveBlockReason(page, direction)
+      actions.push({
+        label: reason ? `${label}（${reason}）` : label,
+        action,
+        disabled: Boolean(reason) || mutatingRows.value
+      })
+    }
   }
   return actions
 }
@@ -710,8 +725,8 @@ function handleRowAction(page, action) {
   if (mutatingRows.value) return
   if (action === 'edit') openContentEdit(page)
   if (action === 'quality') openQualityDialog(page)
-  if (action === 'up' && canMoveUp(page.id)) movePendingRow(page.id, -1)
-  if (action === 'down' && canMoveDown(page.id)) movePendingRow(page.id, 1)
+  if (action === 'up') movePendingRow(page.id, -1)
+  if (action === 'down') movePendingRow(page.id, 1)
 }
 
 function clearSelection() {
