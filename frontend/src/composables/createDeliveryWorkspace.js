@@ -3,6 +3,25 @@ import { batchReportNavigationQuery, readBatchReportContext } from '../lib/batch
 import { USAGE_PURPOSE_LABELS } from '../constants/sourceRegistry.js'
 import { getPbMessage, getPbStatus } from '../utils/pbErrors.js'
 
+// Only the chosen adoption is part of the editable preparation form.
+function preparationScope(route) {
+  if (route.query.view !== 'prepare' || route.query.package) return null
+  const context = Object.keys(route.query)
+    .filter((key) => key !== 'adoption' && route.query[key] !== undefined)
+    .sort()
+  return JSON.stringify([
+    route.path,
+    route.params.id,
+    route.hash,
+    context.map((key) => [key, route.query[key]])
+  ])
+}
+
+export function preservesDeliveryPreparation(to, from) {
+  const scope = preparationScope(to)
+  return scope !== null && scope === preparationScope(from)
+}
+
 // The view supplies routing, protected identity scope and disposal; Vue owns reactive state.
 export function createDeliveryWorkspace({
   route,
@@ -102,7 +121,7 @@ export function createDeliveryWorkspace({
   }
 
   function chooseAdoption(id) {
-    return navigate({ view: 'prepare', adoption: id })
+    return router.push({ query: { ...route.query, adoption: id || undefined }, hash: route.hash })
   }
   const view = ref('records')
   const selectedPackageId = ref('')
@@ -366,7 +385,7 @@ export function createDeliveryWorkspace({
           throw Object.assign(new Error('请选择本项目已确认的编选批次'), { invalidDetail: true })
       }
       if (!isCurrent()) return
-      if (nativeDeliveryEnabled && view.value === 'prepare') await loadAdoptions()
+      if (nativeDeliveryEnabled && view.value === 'prepare') await loadAdoptions(adoptionPage.value)
       if (!isCurrent() || id !== projectId.value) return
       items.value = data.items
       metrics.value = data.metrics
@@ -516,7 +535,21 @@ export function createDeliveryWorkspace({
       if (isCurrent()) impacts.value = result.items
     })
   }
+  let previousPreparation = null
   const stopRoute = observeRoute(() => {
+    const scope = preparationScope(route)
+    const changingBatch = scope !== null && scope === previousPreparation
+    previousPreparation = scope
+    if (changingBatch && !accessLost.value && !unavailable.value) {
+      pageScope.cancel()
+      ++operationGeneration
+      busy.value = false
+      operationKind.value = success.value = ''
+      nativeBatch.value = null
+      invalidatePreview()
+      load()
+      return
+    }
     const completedDownloadScope = downloadNoticeScope
     const completedMessage =
       !completedDownloadScope ||

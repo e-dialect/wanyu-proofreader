@@ -69,6 +69,21 @@ const { chromium } = require('playwright')
     await page
       .getByLabel('重发变更说明', { exact: true })
       .fill('Synthetic browser replay validation')
+    const picker = page.getByRole('combobox', { name: '编选批次', exact: true })
+    const alternate = picker
+      .locator(`option:enabled:not([value=""]):not([value="${batch.id}"])`)
+      .first()
+    await alternate.waitFor({ state: 'attached' })
+    const alternativeId = await alternate.getAttribute('value')
+    await picker.selectOption(alternativeId)
+    await page.waitForURL((url) => url.searchParams.get('adoption') === alternativeId)
+    await page.goBack()
+    await page.waitForURL((url) => url.searchParams.get('adoption') === batch.id)
+    assert.equal(await reviewer.inputValue(), 'Synthetic browser reviewer')
+    assert.equal(
+      await page.getByLabel('重发变更说明', { exact: true }).inputValue(),
+      'Synthetic browser replay validation'
+    )
     const transfer = '/api/fangji/sources/' + source.id + '/usages/raw_third_party_transfer'
     await api(transfer, 'PUT', { decision: 'deny', evidence_ref: 'synthetic fixture denial' })
     const preflight = page.getByRole('button', { name: '检查本批交付范围', exact: true })
@@ -113,12 +128,56 @@ const { chromium } = require('playwright')
     )
     await preflight.click()
     await page.getByRole('heading', { name: '数量一致，等待人工决定', exact: true }).waitFor()
+    await reviewer.focus()
+    await reviewer.press('End')
+    await reviewer.pressSequentially(' updated')
+    assert.equal(await reviewer.inputValue(), 'Synthetic browser reviewer updated')
+    assert.equal(await reviewer.evaluate((el) => el === document.activeElement), true)
+    assert.equal(await page.locator('.delivery-confirmation').count(), 0)
+    await preflight.click()
+    await page.getByRole('heading', { name: '数量一致，等待人工决定', exact: true }).waitFor()
     await page.screenshot({ path: path.join(out, 'delivery-native-preflight.png'), fullPage: true })
     // Actual generation remains a synthetic human-action fixture, never a real
     // release approval. The persisted contract still says human_required.
     await page.locator('.delivery-confirmation input[type="checkbox"]').check()
-    await page.getByRole('button', { name: /生成交付包/ }).click()
+    const generateEndpoint = '**/api/fangji/projects/*/deliveries/from-adoption'
+    let releaseResponse
+    const responseGate = new Promise((resolve) => {
+      releaseResponse = resolve
+    })
+    await page.route(generateEndpoint, async (route) => {
+      const response = await route.fetch()
+      await responseGate
+      await route.fulfill({ response })
+    })
+    try {
+      const started = page.waitForRequest(generateEndpoint)
+      await page.getByRole('button', { name: /生成交付包/ }).click()
+      await started
+      // The forward entry still points to the other batch selected before preflight.
+      const before = page.url()
+      await page.evaluate(() => {
+        window.deliveryHistoryVisits = []
+        window.addEventListener('popstate', () => window.deliveryHistoryVisits.push(location.href))
+        history.forward()
+      })
+      await page.waitForFunction(
+        ({ before, alternativeId }) =>
+          window.deliveryHistoryVisits.some(
+            (url) => new URL(url).searchParams.get('adoption') === alternativeId
+          ) && window.deliveryHistoryVisits.at(-1) === before,
+        { before, alternativeId }
+      )
+      assert.equal(new URL(page.url()).searchParams.get('adoption'), batch.id)
+      assert.equal(
+        await page.locator('.delivery-confirmation input[type="checkbox"]').isChecked(),
+        true
+      )
+    } finally {
+      releaseResponse()
+    }
     await page.waitForURL((url) => isDeliveryDetail(url, 'summary'))
+    await page.unroute(generateEndpoint)
     await page.getByRole('button', { name: '下载交付包', exact: true }).waitFor()
     const generatedURL = new URL(page.url())
     const generatedPackage = generatedURL.searchParams.get('package')
