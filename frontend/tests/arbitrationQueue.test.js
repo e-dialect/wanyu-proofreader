@@ -75,19 +75,20 @@ function callback(name, bindings) {
 }
 const ref = (value) => ({ value })
 
-test('unconfirmed differences cannot advance or submit', async () => {
+test('unconfirmed differences allow queue navigation while final submission remains guarded', async () => {
   let requests = 0
   const bindings = {
     submitting: ref(false),
     loading: ref(false),
     unresolvedHeaders: ref(['记音']),
     submitError: ref(''),
+    projectId: ref('project'),
     router: { push: () => requests++ }
   }
-  await callback('navigateQueue', bindings)({ id: 'next' }, true)
-  assert.match(bindings.submitError.value, /逐字段确认/)
+  await callback('navigateQueue', bindings)({ id: 'next' })
+  assert.equal(bindings.submitError.value, '')
   await callback('submitFinal', bindings)()
-  assert.equal(requests, 0)
+  assert.equal(requests, 1)
   await callback('submitFinal', {
     submitting: ref(false),
     unresolvedHeaders: ref([]),
@@ -341,4 +342,17 @@ test('an unmounted instance stays invalid when the user returns to the same proj
   assert.equal(bindings.submitted.value, false)
   assert.equal(bindings.reviewingSubmission.value, true)
   assert.equal(bindings.submitting.value, true)
+})
+
+test('a changed source requires confirmation before any submission request', async () => {
+  await callback('submitFinal', {
+    submitting: ref(false),
+    unresolvedHeaders: ref([]),
+    submitted: ref(false),
+    loading: ref(false),
+    caseData: ref({}),
+    verificationData: ref({ completion: { needs_review: true } }),
+    reviewSourceChecked: ref(false),
+    submitArbitration: () => assert.fail('unchecked source must not be submitted')
+  })()
 })
