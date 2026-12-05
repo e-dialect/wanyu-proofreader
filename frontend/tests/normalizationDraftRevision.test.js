@@ -56,7 +56,7 @@ function fixture(request, decide = async () => {}) {
   })
   return new Function(
     'scope',
-    `with(scope){${source};return {loadReviews,saveReview,restartReview,reviewDraft,reviewRows,schemeSuccess,schemeError,offPageDrafts,dispose:()=>disposed=true}}`
+    `with(scope){${source};return {loadReviews,saveReview,chooseCandidate,restartReview,reviewDraft,reviewRows,schemeSuccess,schemeError,offPageDrafts,dispose:()=>disposed=true}}`
   )(env)
 }
 
@@ -179,4 +179,87 @@ test('409 followed by failed refresh cannot relabel an old source as current', a
   assert.equal(draft.stale, true)
   assert.equal(draft.canonical, 'ge533')
   assert.equal(drafts.canSubmitNormalizationDraft(draft, row()), false)
+})
+
+test('candidate selection respects draft state and successful reviews clear only the saved drafts', async () => {
+  let items = [row(), { ...row(), id: 'row-b' }]
+  const api = fixture(
+    async () => ({ items }),
+    async (id) => {
+      items = items.filter((item) => item.id !== id)
+    }
+  )
+  await api.loadReviews()
+  api.reviewDraft.value['off-page'] = { canonical: '保留', basis: '未提交' }
+  for (const item of [...api.reviewRows.value]) {
+    const draft = api.reviewDraft.value[item.id]
+    draft.stale = true
+    api.chooseCandidate(item, 'a⁵³')
+    assert.equal(draft.canonical, '')
+    draft.stale = false
+    item.review_ready = false
+    api.chooseCandidate(item, 'a⁵³')
+    assert.equal(draft.canonical, '')
+    item.review_ready = true
+    api.chooseCandidate(item, 'a⁵³')
+    assert.equal(draft.canonical, 'a⁵³')
+    draft.basis = '对照原书'
+    await api.saveReview(item)
+    assert.equal(api.reviewDraft.value[item.id], undefined)
+    assert.deepEqual(
+      api.offPageDrafts.value.map((d) => d.id),
+      ['off-page']
+    )
+  }
+})
+
+test('saving a new basis removes its submitted text while older unsubmitted drafts stay readable off page', async () => {
+  let items = [row()]
+  const api = fixture(
+    async () => ({ items }),
+    async () => {
+      items = []
+    }
+  )
+  await api.loadReviews()
+  const first = api.reviewDraft.value['row-a']
+  Object.assign(first, { canonical: 'ma⁵³', basis: '旧版原书释例' })
+  items = [row('source-si', 'si533')]
+  await api.loadReviews()
+  api.restartReview(items[0])
+  Object.assign(api.reviewDraft.value['row-a'], { canonical: 'si⁵³', basis: '新版原书释例' })
+  await api.saveReview(items[0])
+  const [archived] = api.offPageDrafts.value
+  assert.ok(archived, 'old basis must still be reachable outside the review queue')
+  assert.equal(archived.canonical, '')
+  assert.equal(archived.basis, '')
+  assert.deepEqual(archived.history, [
+    { canonical: 'ma⁵³', basis: '旧版原书释例', context: first.context }
+  ])
+  assert.equal(api.reviewRows.value.length, 0)
+})
+
+test('an older queue response cannot restore a row saved while it was off page', async () => {
+  const decision = pending()
+  const oldPage = pending()
+  const item = row()
+  let result = { items: [item], page: 1 }
+  const api = fixture(
+    async () => result,
+    () => decision.promise
+  )
+  await api.loadReviews()
+  Object.assign(api.reviewDraft.value[item.id], { canonical: 'ma⁵³', basis: '原书' })
+  const saving = api.saveReview(item)
+  result = { items: [], page: 2 }
+  await api.loadReviews()
+  result = oldPage.promise
+  const previousLoad = api.loadReviews()
+  result = { items: [], page: 1 }
+  decision.resolve({})
+  await saving
+  oldPage.resolve({ items: [item], page: 1 })
+  await previousLoad
+  assert.deepEqual(api.reviewRows.value, [])
+  assert.equal(api.reviewDraft.value[item.id], undefined)
 })
