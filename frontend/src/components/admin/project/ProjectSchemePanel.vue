@@ -186,14 +186,20 @@
         <details v-if="offPageDrafts.length" class="mb-3">
           <summary>查看暂不在本页的工作区草稿（{{ offPageDrafts.length }}）</summary>
           <div v-for="old in offPageDrafts" :key="old.id">
-            <p>
-              原值：{{ old.context?.source }} · {{ old.context?.sourceScheme }} →
-              {{ old.context?.targetScheme }} · 规则 {{ old.context?.ruleVersion }} / schema
-              {{ old.context?.schemaVersion }}
-            </p>
-            <p>旧写法：{{ old.canonical }}；旧依据：{{ old.basis }}</p>
+            <template v-if="old.canonical || old.basis">
+              <p>
+                原值：{{ old.context?.source }} · {{ old.context?.sourceScheme }} →
+                {{ old.context?.targetScheme }} · 规则 {{ old.context?.ruleVersion }} / schema
+                {{ old.context?.schemaVersion }}
+              </p>
+              <p>旧写法：{{ old.canonical }}；旧依据：{{ old.basis }}</p>
+            </template>
             <p v-for="(entry, index) in old.history" :key="index">
               此前草稿 {{ entry.context?.source }}：{{ entry.canonical }}；{{ entry.basis }}
+              <span v-if="entry.context">
+                · {{ entry.context.sourceScheme }} → {{ entry.context.targetScheme }} · 规则
+                {{ entry.context.ruleVersion }} / schema {{ entry.context.schemaVersion }}
+              </span>
             </p>
             <p>
               草稿只供查看；返回对应条目并核对当前依据后才能提交。关闭此工作区前请自行保留需要的文字。
@@ -243,9 +249,26 @@
                       经过规则：{{ row.normalization_trace.join(' → ') }}
                     </p>
                   </details>
-                  <p v-if="row.candidates.length" class="text-sm text-muted">
-                    候选：{{ row.candidates.join(' / ') }}
-                  </p>
+                  <div
+                    v-if="row.candidates.length"
+                    class="flex flex-wrap items-center gap-2"
+                    role="group"
+                    aria-label="候选记音"
+                  >
+                    <span class="text-sm">候选记音</span>
+                    <AppButton
+                      v-for="candidate in row.candidates"
+                      :key="candidate"
+                      size="sm"
+                      :aria-pressed="reviewDraft[row.id].canonical === candidate"
+                      :variant="
+                        reviewDraft[row.id].canonical === candidate ? 'primary' : 'secondary'
+                      "
+                      :disabled="reviewBusy || reviewLocked(row) || reviewDraft[row.id].stale"
+                      @click="chooseCandidate(row, candidate)"
+                      >{{ candidate }}</AppButton
+                    >
+                  </div>
                   <p v-if="reviewBlocked(row)" class="scheme-rule-unavailable" role="status">
                     {{ reviewBlocked(row) }}
                   </p>
@@ -679,6 +702,10 @@ let reviewSaveGeneration = 0
 function restartReview(row) {
   if (!reviewLocked(row)) restartNormalizationDraft(reviewDraft.value[row.id], row)
 }
+function chooseCandidate(row, candidate) {
+  const draft = reviewDraft.value[row.id]
+  if (draft && !reviewBusy.value && !reviewLocked(row) && !draft.stale) draft.canonical = candidate
+}
 async function saveReview(row) {
   const draft = reviewDraft.value[row.id]
   if (reviewBusy.value || reviewLocked(row) || !canSubmitNormalizationDraft(draft, row)) return
@@ -688,8 +715,7 @@ async function saveReview(row) {
     !disposed &&
     generation === reviewSaveGeneration &&
     reviewDraft.value[row.id] === draft &&
-    draft.expectedBasis === expectedBasis &&
-    reviewRows.value.some((item) => item.id === row.id && item.expected_basis === expectedBasis)
+    draft.expectedBasis === expectedBasis
   reviewBusy.value = true
   schemeError.value = ''
   schemeSuccess.value = ''
@@ -700,6 +726,13 @@ async function saveReview(row) {
       expectedBasis
     })
     if (!isCurrent()) return
+    if (draft.history.length) {
+      draft.canonical = ''
+      draft.basis = ''
+    } else {
+      delete reviewDraft.value[row.id]
+    }
+    reviewRows.value = reviewRows.value.filter((item) => item.id !== row.id)
     schemeSuccess.value = `第 ${row.page_number} 条已记为「已复核」，重跑时不会被推回机器判断。`
     await loadReviews().catch(() => {})
   } catch (e) {

@@ -24,9 +24,9 @@ const output =
     normalization_rule_version: `rule-${state.version}`,
     normalization_schema_version: 2,
     normalization_source_column: '读音',
-    normalization_status: 'UNSUPPORTED',
+    normalization_status: 'AMBIGUOUS',
     normalization_trace: [],
-    candidates: [],
+    candidates: ['ge⁵³', 'ga⁵⁵'],
     expected_basis: `basis-${state.version}`
   })
   const checks = {}
@@ -62,6 +62,10 @@ const output =
     await page.goto(base + '/tests/fixtures/normalization-draft.html')
     const canonical = page.getByRole('textbox', { name: '统一方案的写法' }),
       basis = page.getByRole('textbox', { name: '依据（必填）' })
+    const candidate = page.getByRole('button', { name: 'ge⁵³', exact: true })
+    await candidate.click()
+    assert.equal(await canonical.inputValue(), 'ge⁵³')
+    assert.equal(await candidate.getAttribute('aria-pressed'), 'true')
     await canonical.fill('ge533')
     await basis.fill('synthetic ma533 evidence')
     await page.getByRole('button', { name: '刷新', exact: true }).click()
@@ -78,6 +82,7 @@ const output =
     )
     await page.getByText('查看旧草稿（1）', { exact: true }).click()
     await page.getByText(/旧写法：ge533/).waitFor()
+    assert.equal(await candidate.isDisabled(), true)
     checks.changedSourceBlocked = true
     await page.screenshot({
       path: path.join(output, 'source-changed-stale-1280.png'),
@@ -106,9 +111,18 @@ const output =
     await page.getByText(/第 1 条已记为「已复核」/).waitFor()
     assert.equal(state.posts[1].expected_basis, 'basis-3')
     checks.explicitNewReview = true
-    await page.getByText(/查看暂不在本页的工作区草稿/).click()
-    await page.getByText(/synthetic tu533 new evidence/).waitFor()
-    checks.removedDraftVisible = true
+    const archive = page
+      .locator('details')
+      .filter({ has: page.getByText('查看暂不在本页的工作区草稿（1）', { exact: true }) })
+    await archive.locator('summary').click()
+    await archive.getByText('此前草稿 ma533：ge533；synthetic ma533 evidence').waitFor()
+    await archive.getByText('此前草稿 si533：de533；synthetic si533 fresh evidence').waitFor()
+    assert.match(await archive.innerText(), /规则 rule-1 \/ schema 2/)
+    assert.match(await archive.innerText(), /规则 rule-2 \/ schema 2/)
+    assert.doesNotMatch(await archive.innerText(), /tu533|bu533|规则 rule-3/)
+    assert.equal(await archive.getByRole('textbox').count(), 0)
+    checks.olderDraftsRemainReadOnly = true
+    checks.submittedDraftCleared = true
     await fs.writeFile(
       path.join(output, 'report.json'),
       JSON.stringify({ synthetic: true, checks, posts: state.posts }, null, 2)
