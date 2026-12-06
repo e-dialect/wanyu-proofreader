@@ -15,7 +15,7 @@ import AppModal from '@/components/AppModal.vue'
 const props = defineProps({
   dirty: Boolean,
   bypass: Boolean,
-  preserveQuery: { type: Boolean, default: true },
+  preserveQuery: { type: [Boolean, Function], default: true },
   message: {
     type: String,
     default: '还有未保存的修改。离开会丢失这些修改；你可以返回保存后再离开。'
@@ -50,12 +50,12 @@ watch(
   { flush: 'sync' }
 )
 onBeforeRouteLeave(ask)
-onBeforeRouteUpdate((to, from) =>
-  JSON.stringify(to.params) !== JSON.stringify(from.params) ||
-  (!props.preserveQuery && to.fullPath !== from.fullPath)
-    ? ask()
-    : true
-)
+onBeforeRouteUpdate((to, from) => {
+  if (JSON.stringify(to.params) !== JSON.stringify(from.params)) return ask()
+  const preserve =
+    typeof props.preserveQuery === 'function' ? props.preserveQuery(to, from) : props.preserveQuery
+  return preserve || to.fullPath === from.fullPath ? true : ask()
+})
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', beforeUnload)
