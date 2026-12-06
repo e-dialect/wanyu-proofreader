@@ -66,7 +66,7 @@ async function main() {
               source_approved: true,
               policy_compatible: true
             },
-            completion: { needs_review: false },
+            completion: { needs_review: true },
             judgments: [],
             history: []
           }
@@ -141,6 +141,12 @@ async function main() {
       .getByRole('dialog')
       .getByRole('button', { name: '确认完成仲裁', exact: true })
     await confirm.waitFor()
+    assert.equal(await confirm.isDisabled(), true)
+    await page
+      .getByRole('dialog')
+      .getByRole('checkbox', { name: /逐字段对照/ })
+      .check()
+    assert.equal(await confirm.isEnabled(), true)
     await page.keyboard.press('ControlOrMeta+Enter')
     assert.equal(await confirm.isVisible(), true)
     assert.equal(submissions, 0, 'shortcut waits for explicit confirmation')
