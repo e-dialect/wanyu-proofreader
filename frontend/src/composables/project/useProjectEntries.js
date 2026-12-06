@@ -466,16 +466,36 @@ export function useProjectEntries(projectId, project, refreshLedger) {
     }
   }
 
-  function canMoveUp(id) {
-    return Number(pages.value.find((row) => row.id === id)?.page_number) > 1
-  }
+  // A filtered slice can hide eligible neighbours. Only derive queue boundaries
+  // from a page whose filters include every pending row.
+  const knownPendingBounds = computed(() => {
+    const query = displayedListQuery.value
+    if (
+      !query ||
+      query.q ||
+      query.qualityState ||
+      query.minPage ||
+      query.maxPage ||
+      query.importJob ||
+      (query.status && query.status !== PAGE_STATUS.PENDING)
+    )
+      return {}
+    return {
+      first: query.page === 1 ? pages.value.find(isPending)?.id : null,
+      last: query.page === serverTotalPages.value ? pages.value.findLast(isPending)?.id : null
+    }
+  })
 
-  function canMoveDown(id) {
-    return Number(pages.value.find((row) => row.id === id)?.page_number) < pageStats.value.total
+  function moveBlockReason(row, direction) {
+    if (!isPending(row)) return '仅待校对条目可调序'
+    if (direction < 0 && row.id === knownPendingBounds.value.first) return '已在待校对队首'
+    if (direction > 0 && row.id === knownPendingBounds.value.last) return '已在待校对队尾'
+    return ''
   }
 
   async function movePendingRow(id, direction) {
     if (mutatingRows.value || importJob.value) return
+    clearMutationFeedback()
     let pending
     try {
       pending = await pendingOperationRows()
@@ -484,15 +504,19 @@ export function useProjectEntries(projectId, project, refreshLedger) {
       return
     }
     const idx = pending.findIndex((row) => row.id === id)
-    if (idx < 0) return
+    if (idx < 0) {
+      mutationError.value = '该条目已不在待校对队列，请刷新列表。'
+      return
+    }
     const targetIdx = idx + direction
-    if (targetIdx < 0 || targetIdx >= pending.length) return
+    if (targetIdx < 0 || targetIdx >= pending.length) {
+      mutationError.value = direction < 0 ? '该条目已在待校对队首。' : '该条目已在待校对队尾。'
+      return
+    }
 
     const current = pending[idx]
-    if (!current || !pending[targetIdx]) return
 
     mutatingRows.value = true
-    clearMutationFeedback()
     try {
       const currentPageNum = Number(current.page_number)
       const orderedIds = pending.map((page) => page.id)
@@ -508,7 +532,7 @@ export function useProjectEntries(projectId, project, refreshLedger) {
   }
 
   async function selectByRange() {
-    if (mutatingRows.value || importJob.value) return
+    if (mutatingRows.value || importJob.value || !rangeSelectInput.value.trim()) return
     clearMutationFeedback()
     mutatingRows.value = true
     try {
@@ -642,8 +666,7 @@ export function useProjectEntries(projectId, project, refreshLedger) {
     allPendingSelected,
     applyListQuery,
     approvedPct,
-    canMoveDown,
-    canMoveUp,
+    moveBlockReason,
     changeListPage,
     closeQualityDialog,
     contentEditTarget,
