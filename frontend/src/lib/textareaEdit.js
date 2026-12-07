@@ -79,7 +79,15 @@ export function createTextareaInputModel() {
     const offset = rawTextareaOffset(raw, prefix)
     const stop = rawTextareaOffset(raw, before.length - suffix)
     const removed = raw.slice(offset, stop)
-    const inserted = next.slice(prefix, next.length - suffix)
+    let inserted = next.slice(prefix, next.length - suffix)
+    // Keep Enter separate from a preceding bare CR, which would absorb a new LF.
+    if (
+      event?.inputType === 'insertLineBreak' &&
+      raw[offset - 1] === '\r' &&
+      inserted.startsWith('\n')
+    ) {
+      inserted = '\r' + inserted
+    }
     lastRaw = raw.slice(0, offset) + inserted + raw.slice(stop)
     if (lastRaw !== raw) {
       undo.push({ offset, removed, inserted })

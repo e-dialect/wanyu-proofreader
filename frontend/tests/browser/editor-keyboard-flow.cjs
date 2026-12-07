@@ -137,6 +137,22 @@ async function checkRawLineEndings(browser, admin) {
   await input.press('ControlOrMeta+z')
   await assertSaved(raw)
 
+  await input.focus()
+  await input.evaluate((el) => el.setSelectionRange(6, 6))
+  await input.press('Enter')
+  const afterBareCR = '甲\r\n乙\n丙\r\r\n丁'
+  const displayWithBreak = '甲\n乙\n丙\n\n丁'
+  assert.equal(await input.inputValue(), displayWithBreak)
+  await assertSaved(afterBareCR)
+  await input.press('ControlOrMeta+z')
+  assert.equal(await input.inputValue(), '甲\n乙\n丙\n丁')
+  await assertSaved(raw)
+  await input.press('ControlOrMeta+Shift+z')
+  assert.equal(await input.inputValue(), displayWithBreak)
+  await assertSaved(afterBareCR)
+  await input.press('ControlOrMeta+z')
+  await assertSaved(raw)
+
   for (const [start, end, expected] of [
     [3, 3, '甲\r\n乙ɑ\n丙\r丁'],
     [1, 4, '甲ɑ丙\r丁']
@@ -184,6 +200,7 @@ async function main() {
     await checkRawLineEndings(browser, true)
     results.push({
       rawLineEndings: true,
+      nativeEnterAfterBareCR: true,
       proofreadDraft: true,
       arbitrationPayload: true,
       undoRedo: true,

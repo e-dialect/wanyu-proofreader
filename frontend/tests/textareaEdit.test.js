@@ -29,6 +29,18 @@ test('native Enter before CRLF preserves the raw line endings through undo and r
   assert.equal(edit(raw, next, 'historyRedo', 2), inserted)
 })
 
+test('native Enter after a bare CR adds a distinct break through undo and redo', () => {
+  const input = createTextareaInputModel()
+  const edit = (raw, next, inputType, caret) =>
+    input(raw, next, { inputType, data: null, target: { selectionEnd: caret } })
+  const raw = 'A\rB'
+  const inserted = 'A\r\r\nB'
+  const next = 'A\n\nB'
+  assert.equal(edit(raw, next, 'insertLineBreak', 3), inserted)
+  assert.equal(edit(inserted, 'A\nB', 'historyUndo', 2), raw)
+  assert.equal(edit(raw, next, 'historyRedo', 3), inserted)
+})
+
 test('fallback uses UTF-16 textarea offsets across CRLF, bare CR and non-BMP text', () => {
   assert.deepEqual(insertTextAtSelection('甲\r\n𠮷\r乙', 'ɑ', 4, 5), {
     value: '甲\r\n𠮷ɑ乙',
