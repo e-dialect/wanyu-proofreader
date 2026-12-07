@@ -125,6 +125,18 @@ async function checkRawLineEndings(browser, admin) {
       else assert.equal(saved?.row?.读音, expected)
     }
   }
+  await input.focus()
+  await input.evaluate((el) => el.setSelectionRange(1, 1))
+  await input.press('Enter')
+  const withLineBreak = '甲\n\r\n乙\n丙\r丁'
+  await assertSaved(withLineBreak)
+  await input.press('ControlOrMeta+z')
+  await assertSaved(raw)
+  await input.press('ControlOrMeta+Shift+z')
+  await assertSaved(withLineBreak)
+  await input.press('ControlOrMeta+z')
+  await assertSaved(raw)
+
   for (const [start, end, expected] of [
     [3, 3, '甲\r\n乙ɑ\n丙\r丁'],
     [1, 4, '甲ɑ丙\r丁']

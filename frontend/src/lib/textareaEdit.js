@@ -64,7 +64,9 @@ export function createTextareaInputModel() {
     }
     const before = textareaValue(raw)
     const end = event?.target?.selectionEnd ?? next.length
-    const start = Math.max(0, end - textareaValue(event?.data ?? '').length)
+    // A native Enter inserts one LF even when the input event has no data.
+    const insertedText = event?.data ?? (event?.inputType === 'insertLineBreak' ? '\n' : '')
+    const start = Math.max(0, end - textareaValue(insertedText).length)
     let prefix = 0
     while (prefix < start && prefix < before.length && before[prefix] === next[prefix]) prefix++
     let suffix = 0

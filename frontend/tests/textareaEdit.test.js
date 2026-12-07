@@ -17,6 +17,18 @@ test('native grouped undo and redo recover raw line endings across a replaced se
   assert.equal(edit('甲ɑŋ乙\r\n丙', '甲\n乙\n丙', 'historyUndo', 2), '甲\n乙\r\n丙')
 })
 
+test('native Enter before CRLF preserves the raw line endings through undo and redo', () => {
+  const input = createTextareaInputModel()
+  const edit = (raw, next, inputType, caret) =>
+    input(raw, next, { inputType, data: null, target: { selectionEnd: caret } })
+  const raw = 'A\r\nB'
+  const inserted = 'A\n\r\nB'
+  const next = 'A\n\nB'
+  assert.equal(edit(raw, next, 'insertLineBreak', 2), inserted)
+  assert.equal(edit(inserted, 'A\nB', 'historyUndo', 1), raw)
+  assert.equal(edit(raw, next, 'historyRedo', 2), inserted)
+})
+
 test('fallback uses UTF-16 textarea offsets across CRLF, bare CR and non-BMP text', () => {
   assert.deepEqual(insertTextAtSelection('甲\r\n𠮷\r乙', 'ɑ', 4, 5), {
     value: '甲\r\n𠮷ɑ乙',
