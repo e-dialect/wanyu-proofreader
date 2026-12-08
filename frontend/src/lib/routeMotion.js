@@ -27,7 +27,8 @@ export function animateRouteEntry(landmark, kind) {
   // Keep the shell and fixed editor tools in place. Only the new heading
   // travels, and an account form can slide in within its stationary card.
   const form = kind === 'page' && landmark.querySelector('.auth-content')
-  const target = form || landmark
+  const panel = kind === 'panel' && landmark.querySelector('[data-route-panel]')
+  const target = form || panel || landmark
   const tokens = getComputedStyle(target)
   const timing = {
     id: 'route-entry',

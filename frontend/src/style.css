@@ -436,6 +436,7 @@ a:hover {
   background: var(--glass-face);
 }
 .section-tabs a {
+  position: relative;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -458,6 +459,33 @@ a:hover {
   color: var(--primary-dark);
   font-weight: 650;
 }
+.section-tabs a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--space-3);
+  inset-block-end: 3px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  transform-origin: left center;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .section-tabs a[aria-current='page']::after {
+    animation: section-underline-in var(--motion-normal) var(--ease-out);
+  }
+  @keyframes section-underline-in {
+    from {
+      transform: scaleX(0.25);
+      opacity: 0.4;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .section-tabs a[aria-current='page']::after {
+    border-block-end: 2px solid Highlight;
+  }
+}
 .section-tabs a:focus-visible {
   outline-offset: -3px;
 }
@@ -469,6 +497,19 @@ a:hover {
 
 /* Buttons */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.btn-block, .app-disclosure__trigger, .app-select-trigger) {
+    --button-hover-scale: none;
+    --button-press-scale: none;
+  }
+  .btn-block > .app-button__content {
+    transition: translate var(--motion-fast) var(--ease-out);
+  }
+  .btn-block:enabled:hover > .app-button__content {
+    translate: 0 -1px;
+  }
+  .btn-block:enabled:active > .app-button__content {
+    translate: 0 1px;
+  }
   :where(button, [role='button'], .btn) {
     transition: var(--button-scale-transition);
   }
@@ -477,14 +518,14 @@ a:hover {
       [aria-disabled='true'],
       [aria-busy='true']
     ):hover {
-    scale: 1.025;
+    scale: var(--button-hover-scale, 1.025);
   }
   :where(button, [role='button'], .btn):not(
       :disabled,
       [aria-disabled='true'],
       [aria-busy='true']
     ):active {
-    scale: 0.985;
+    scale: var(--button-press-scale, 0.985);
   }
 }
 .btn {

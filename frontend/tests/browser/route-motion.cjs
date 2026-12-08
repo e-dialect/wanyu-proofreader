@@ -27,18 +27,25 @@ async function main() {
     assert.ok(await login.isDisabled())
     assert.equal(await login.evaluate((el) => getComputedStyle(el).scale), 'none')
     await fillLogin(page)
+    const label = login.locator('.app-button__content')
     await login.hover()
-    await page.waitForFunction(
-      () => Number(getComputedStyle(document.querySelector('button[type=submit]')).scale) > 1.02
+    await label.evaluate((el) =>
+      Promise.all(el.getAnimations().map((animation) => animation.finished))
     )
+    assert.equal(await label.evaluate((el) => getComputedStyle(el).translate), '0px -1px')
+    assert.equal(await login.evaluate((el) => getComputedStyle(el).scale), 'none')
     await page.mouse.down()
     await page.waitForFunction(
-      () => Number(getComputedStyle(document.querySelector('button[type=submit]')).scale) < 0.99
+      () =>
+        getComputedStyle(document.querySelector('button[type=submit] .app-button__content'))
+          .translate === '0px 1px'
     )
     await page.mouse.move(0, 0)
     await page.mouse.up()
     await page.waitForFunction(
-      () => getComputedStyle(document.querySelector('button[type=submit]')).scale === 'none'
+      () =>
+        getComputedStyle(document.querySelector('button[type=submit] .app-button__content'))
+          .translate === 'none'
     )
 
     await page.getByRole('link', { name: '立即注册' }).click()
@@ -62,7 +69,20 @@ async function main() {
     await fillLogin(page)
     await login.hover()
     assert.equal(await login.evaluate((el) => getComputedStyle(el).scale), 'none')
+    assert.equal(await label.evaluate((el) => getComputedStyle(el).translate), 'none')
     assert.equal(await page.evaluate(() => window.routeEntries.length), before)
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(process.env.REVIEW_BASE_URL + '/tests/fixtures/reka-controls.html')
+    const compact = page.getByRole('button', { name: '保存', exact: true })
+    const compactElement = await compact.elementHandle()
+    await compact.hover()
+    await page.waitForFunction((el) => Number(getComputedStyle(el).scale) > 1.02, compactElement)
+    await page.mouse.down()
+    await page.waitForFunction((el) => Number(getComputedStyle(el).scale) < 0.99, compactElement)
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+    await page.waitForFunction((el) => getComputedStyle(el).scale === 'none', compactElement)
 
     const touch = await browser.newPage({
       isMobile: true,
