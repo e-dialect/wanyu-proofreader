@@ -114,6 +114,7 @@
   --motion-normal: 180ms;
   --motion-slow: 220ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --button-scale-transition: scale var(--motion-fast) var(--ease-out);
   --control-height: 40px;
   --control-height-sm: 34px;
   --control-height-touch: 44px;
@@ -467,6 +468,25 @@ a:hover {
 }
 
 /* Buttons */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(button, [role='button'], .btn) {
+    transition: var(--button-scale-transition);
+  }
+  :where(button, [role='button'], .btn):not(
+      :disabled,
+      [aria-disabled='true'],
+      [aria-busy='true']
+    ):hover {
+    scale: 1.025;
+  }
+  :where(button, [role='button'], .btn):not(
+      :disabled,
+      [aria-disabled='true'],
+      [aria-busy='true']
+    ):active {
+    scale: 0.985;
+  }
+}
 .btn {
   display: inline-flex;
   align-items: center;
@@ -482,6 +502,7 @@ a:hover {
   cursor: pointer;
   border: 1px solid transparent;
   transition:
+    var(--button-scale-transition),
     background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out),
     color var(--motion-fast) var(--ease-out);
@@ -1313,6 +1334,7 @@ tr:hover td {
   border: 1px solid var(--gray-300);
   cursor: pointer;
   transition:
+    var(--button-scale-transition),
     background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out),
     color var(--motion-fast) var(--ease-out),
@@ -1924,6 +1946,18 @@ tr:hover td {
 .confirmation-dialog:has(.confirmation-dialog__mark) {
   grid-template-columns: auto minmax(0, 1fr);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .confirmation-dialog {
+    animation: dialog-enter var(--motion-normal) var(--ease-out);
+  }
+  @keyframes dialog-enter {
+    from {
+      opacity: 0.5;
+      scale: 0.98;
+      translate: 0 6px;
+    }
+  }
+}
 .confirmation-dialog > div {
   min-width: 0;
 }
@@ -2388,6 +2422,7 @@ tr:hover td {
   cursor: pointer;
   text-align: left;
   transition:
+    var(--button-scale-transition),
     border-color 0.15s,
     background 0.15s,
     transform 0.15s;
