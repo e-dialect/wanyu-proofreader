@@ -699,6 +699,8 @@ regression(
       source.indexOf('  function handleBeforeUnload')
     )
     let flushes = 0
+    let draftSaved = false
+    let confirmations = 0
     const guard = new Function(
       'saving',
       'releasing',
@@ -706,16 +708,26 @@ regression(
       'returning',
       'ownReview',
       'hasUnsavedChanges',
-      'flushDraft',
+      'flushDraftForDeparture',
       `${body}; return confirmDiscardChanges`
     )(ref(false), ref(false), ref(false), ref(false), ref(false), ref(true), () => {
       flushes++
+      return { ok: draftSaved }
     })
     const original = globalThis.window
-    globalThis.window = { confirm: () => true }
+    globalThis.window = {
+      confirm() {
+        confirmations++
+        return true
+      }
+    }
     try {
+      assert.equal(guard(), false)
+      assert.equal(confirmations, 0)
+      draftSaved = true
       assert.equal(guard(), true)
-      assert.equal(flushes, 1)
+      assert.equal(confirmations, 1)
+      assert.equal(flushes, 2)
     } finally {
       globalThis.window = original
     }
@@ -1408,7 +1420,7 @@ regression(
         releasing: ref(false),
         leaseNavigationAllowed: ref(false),
         verificationPanel: ref(null),
-        flushDraft: () => {},
+        flushDraftForDeparture: () => ({ ok: true }),
         glyphQueueFor: () => false,
         router: { push: async () => {} },
         returnTarget: '/tasks',

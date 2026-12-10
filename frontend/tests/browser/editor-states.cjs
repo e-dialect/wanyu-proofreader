@@ -251,6 +251,199 @@ async function stableFeedback(browser, width) {
     pageErrors: errors
   }
 }
+async function draftRecovery(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const key = 'fangji:task-draft:v1:fixture-user:page1'
+  const value = '  方言𠮷  a̤̍⁵³\n词条第二行  '
+  const errors = []
+  const confirmations = []
+  const mutations = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('dialog', async (dialog) => {
+    confirmations.push(dialog.message())
+    await dialog.accept()
+  })
+  const { state } = await installReviewRoutes(page)
+  let claims = 0
+  page.on('request', (request) => {
+    if (/\/(release|return-to-source)$/.test(request.url())) mutations.push(request.url())
+    if (request.url().endsWith('/claim')) claims++
+  })
+  await page.goto(base + '/tests/fixtures/review.html')
+  const input = page.getByRole('textbox', { name: '字词 校对结果' })
+  await page.waitForFunction(
+    () => document.querySelector('.proofread-textarea')?.readOnly === false
+  )
+  await page.evaluate((key) => {
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (k, v) {
+      if (k === key && !window.__restoreDraftWrites) {
+        throw new DOMException('Synthetic storage limit', 'QuotaExceededError')
+      }
+      return setItem.call(this, k, v)
+    }
+  }, key)
+  await input.fill(value)
+  await input.press('ControlOrMeta+s')
+  await page.getByText('本机保存失败', { exact: true }).waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  await page.locator('.pdf-canvas-stage canvas').waitFor()
+  await page.screenshot({ path: path.join(output, 'editor-recovery.png') })
+  const menu = page.locator('.task-actions-menu summary')
+  await menu.click()
+  const leave = page.getByRole('link', { name: '返回任务', exact: true })
+  if (baseline) {
+    await leave.click()
+    await input.waitFor({ state: 'detached' })
+    assert.match(confirmations[0], /本地草稿会保留/)
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), null)
+  } else {
+    const retry = page.getByRole('button', { name: '重新保存草稿' })
+    await retry.waitFor()
+    await page.getByRole('button', { name: '释放任务', exact: true }).click()
+    await leave.click()
+    assert.deepEqual(confirmations, [], 'no confirmation promises that a failed draft survived')
+    assert.equal(await input.inputValue(), value)
+    await page.getByRole('button', { name: '退回', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').selectOption('text_mismatch')
+    await dialog.getByRole('textbox').fill('合成退回依据')
+    await dialog.getByRole('button', { name: '立即退回', exact: true }).click()
+    await dialog.getByRole('alert').filter({ hasText: '草稿保存失败' }).waitFor()
+    const queueKey = 'fangji:return-queue:v1:fixture-user'
+    const checkbox = dialog.getByRole('checkbox')
+    await checkbox.check()
+    await page.evaluate((queueKey) => {
+      const previous = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, item) {
+        if (key === queueKey && !window.__allowQueueWrite)
+          throw new DOMException('Synthetic queue write failure', 'QuotaExceededError')
+        return previous.call(this, key, item)
+      }
+    }, queueKey)
+    const enqueue = dialog.getByRole('button', { name: '加入退回队列' })
+    await enqueue.click()
+    await dialog.getByText(/未能加入本机退回队列/).waitFor()
+    assert.equal(await dialog.getByRole('textbox').inputValue(), '合成退回依据')
+    assert.equal(await dialog.getByRole('button', { name: '全部退回' }).count(), 0)
+    await page.evaluate(() => {
+      window.__allowQueueWrite = true
+    })
+    await enqueue.click()
+    await dialog.waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: '退回', exact: true }).click()
+    await dialog.getByRole('button', { name: '全部退回' }).click()
+    await dialog.getByText(/队列包含当前条目，本机草稿保存失败/).waitFor()
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    await menu.click()
+    assert.deepEqual(mutations, [], 'neither release nor return changed the task')
+    // An authoritative lease loss still takes effect when disk writes fail.
+    state.failLease = true
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    const reclaim = page.getByRole('button', { name: '重新领取任务', exact: true })
+    await reclaim.waitFor()
+    const initialClaims = claims
+    await reclaim.click()
+    assert.equal(claims, initialClaims)
+    assert.equal(await input.inputValue(), value)
+    await page.evaluate(() => {
+      window.__restoreDraftWrites = true
+    })
+    await retry.click()
+    assert.equal(await input.evaluate((el) => el === document.activeElement), true)
+    assert.equal(
+      await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).row.字词, key),
+      value
+    )
+    await reclaim.click()
+    await page.waitForFunction(() => !document.querySelector('.proofread-textarea').readOnly)
+    assert.equal(claims, initialClaims + 1)
+    // Server results are final even if writing the pruned queue to disk fails.
+    await menu.click()
+    await page.getByRole('button', { name: '退回', exact: true }).click()
+    await page.evaluate(() => {
+      window.__allowQueueWrite = false
+    })
+    await dialog.getByRole('button', { name: '全部退回' }).click()
+    const retryQueue = dialog.getByRole('button', { name: '重试保存队列' })
+    await retryQueue.waitFor()
+    assert.equal(await input.evaluate((element) => element.readOnly), true)
+    assert.equal(mutations.filter((url) => url.endsWith('/return-to-source')).length, 1)
+    await retryQueue.click()
+    assert.equal(await retryQueue.isVisible(), true)
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    const recoverQueue = page.getByRole('alert').filter({ hasText: '退回队列尚未保存' })
+    const retryFromEditor = recoverQueue.getByRole('button', { name: '重试保存队列' })
+    await retryFromEditor.click()
+    assert.equal(await retryFromEditor.isVisible(), true)
+    await page.evaluate(() => {
+      window.__allowQueueWrite = true
+    })
+    await retryFromEditor.focus()
+    await retryFromEditor.press('Enter')
+    await recoverQueue.waitFor({ state: 'hidden' })
+    assert.equal(
+      await page
+        .locator('.proofread-field--active')
+        .evaluate((field) => document.activeElement === field),
+      true
+    )
+    assert.equal(mutations.filter((url) => url.endsWith('/return-to-source')).length, 1)
+    assert.equal(
+      await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).length, queueKey),
+      0
+    )
+  }
+  assert.deepEqual(errors, [])
+  await page.close()
+}
+
+async function discardFailedDraft(browser) {
+  const page = await browser.newPage()
+  const { state } = await installReviewRoutes(page)
+  const key = 'fangji:task-draft:v1:fixture-user:page1'
+  await page.goto(base + '/tests/fixtures/review.html')
+  const input = page.getByRole('textbox', { name: '字词 校对结果' })
+  await page.waitForFunction(
+    () => document.querySelector('.proofread-textarea')?.readOnly === false
+  )
+  await input.fill('上次成功保存的草稿')
+  await input.press('ControlOrMeta+s')
+  const previous = await page.evaluate((key) => localStorage.getItem(key), key)
+  assert.equal(JSON.parse(previous).row.字词, '上次成功保存的草稿')
+  await page.evaluate((draftKey) => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === draftKey && !window.__storageRestored) throw new Error('synthetic quota failure')
+      return write.call(this, key, value)
+    }
+  }, key)
+  await input.fill('本次尚未落盘的修改')
+  await input.press('ControlOrMeta+s')
+  state.failLease = true
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.getByRole('button', { name: '重新领取任务' }).waitFor()
+  const discard = page.getByRole('button', { name: '放弃未保存的修改并返回' })
+  let answers = 0
+  page.on('dialog', async (d) => {
+    assert.match(d.message(), /此前已保存的草稿将保留/)
+    if (++answers === 1) await d.dismiss()
+    else await d.accept()
+  })
+  await discard.click()
+  assert.equal(await input.inputValue(), '本次尚未落盘的修改')
+  await page.evaluate(() => {
+    window.__storageRestored = true
+  })
+  await discard.click()
+  await input.waitFor({ state: 'detached' })
+  assert.equal(answers, 2)
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), previous)
+  await page.close()
+}
+
 ;(async () => {
   await fs.mkdir(output, { recursive: true })
   const browser = await chromium.launch({
@@ -321,6 +514,8 @@ async function stableFeedback(browser, width) {
       logs[state] = requests
       await page.close()
     }
+    await draftRecovery(browser)
+    if (!baseline) await discardFailedDraft(browser)
     const feedback = []
     if (!baseline)
       for (const width of [1440, 390]) feedback.push(await stableFeedback(browser, width))

@@ -33,6 +33,7 @@ function fixture(submit) {
     ].map((key) => [key, ref(false)])
   )
   Object.assign(context, {
+    taskActionBusy: context.saving,
     page: ref({ id: 'case-a', project: 'project-a' }),
     leaseToken: ref('original-lease'),
     researchDecided: ref(true),

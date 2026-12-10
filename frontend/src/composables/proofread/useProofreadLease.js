@@ -14,6 +14,7 @@ import { setTaskFlash } from '../../lib/taskDraft.js'
 import { getPbMessage } from '../../utils/pbErrors.js'
 
 export function useProofreadLease({
+  taskActionBusy,
   page,
   currentUserId,
   leaseToken,
@@ -26,7 +27,7 @@ export function useProofreadLease({
   releasing,
   leaseNavigationAllowed,
   verificationPanel,
-  flushDraft,
+  flushDraftForDeparture,
   glyphQueueFor,
   router,
   returnTarget,
@@ -137,14 +138,14 @@ export function useProofreadLease({
         scheduleLeaseRetry()
         return
       }
-      markLeaseLost(getPbMessage(e, '任务租约续期失败，本地草稿仍然保留，请重新领取任务。'))
+      markLeaseLost(getPbMessage(e, '任务租约续期失败，请保留本页输入，重新领取任务。'))
     } finally {
       if (isCurrentCase(scope)) renewingLease.value = false
     }
   }
 
   function markLeaseLost(message) {
-    flushDraft()
+    flushDraftForDeparture()
     clearStoredLease()
     leaseLost.value = true
     saveError.value = message
@@ -156,10 +157,10 @@ export function useProofreadLease({
   }
 
   async function reclaimTask() {
-    if (reclaiming.value || !page.value?.project || !currentUserId.value) return
+    if (taskActionBusy.value || !page.value?.project || !currentUserId.value) return
+    if (!flushDraftForDeparture().ok) return
     const scope = captureCase()
     reclaiming.value = true
-    flushDraft()
     try {
       const claimedPage = await claimNextProjectPage(
         page.value.project,
@@ -170,32 +171,31 @@ export function useProofreadLease({
       )
       if (!isCurrentCase(scope)) return
       if (!claimedPage?.id || !saveClaimedLease(claimedPage)) {
-        markLeaseLost('当前项目暂无可重新领取的任务，本地草稿仍然保留。')
+        markLeaseLost('当前项目暂无可重新领取的任务，请保留本页输入。')
         return
       }
       if (claimedPage.id !== page.value.id) {
-        setTaskFlash(
-          window.sessionStorage,
-          '原任务已被重新领取；本地草稿仍保留，已为你打开另一条任务。',
-          { userId: currentUserId.value, pageId: claimedPage.id }
-        )
+        setTaskFlash(window.sessionStorage, '原任务已被重新领取，已为你打开另一条任务。', {
+          userId: currentUserId.value,
+          pageId: claimedPage.id
+        })
         leaseNavigationAllowed.value = true
         await router.push(taskEditTarget(claimedPage.id))
       }
     } catch (e) {
       if (!isCurrentCase(scope)) return
-      markLeaseLost(getPbMessage(e, '重新领取失败，本地草稿仍然保留。'))
+      markLeaseLost(getPbMessage(e, '重新领取失败，请保留本页输入并稍后重试。'))
     } finally {
       if (isCurrentCase(scope)) reclaiming.value = false
     }
   }
 
   async function releaseCurrentTask() {
-    if (releasing.value || !page.value?.id || !leaseToken.value) return
-    if (!window.confirm('释放后其他校对员可以领取此任务；当前本地草稿会保留。确定释放吗？')) return
+    if (taskActionBusy.value || !page.value?.id || !leaseToken.value) return
+    if (!flushDraftForDeparture().ok) return
+    if (!window.confirm('释放后其他校对员可以领取此任务。确定释放吗？')) return
     const scope = captureCase()
     releasing.value = true
-    flushDraft()
     try {
       await verificationPanel.value?.persistDraft()
       if (!isCurrentCase(scope)) return

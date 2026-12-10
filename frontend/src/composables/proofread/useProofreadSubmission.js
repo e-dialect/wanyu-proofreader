@@ -7,6 +7,7 @@ import { getPbMessage, getPbStatus } from '../../utils/pbErrors.js'
 
 export function useProofreadSubmission({
   ownReview,
+  taskActionBusy,
   saving,
   page,
   leaseLost,
@@ -45,7 +46,7 @@ export function useProofreadSubmission({
   async function submitProofread() {
     if (
       ownReview.value ||
-      saving.value ||
+      taskActionBusy.value ||
       !page.value ||
       leaseLost.value ||
       !leaseToken.value ||

@@ -33,7 +33,7 @@
       ><input
         v-model="queueMode"
         type="checkbox"
-        :disabled="returning"
+        :disabled="returning || queueUnavailable || queueNeedsSave"
         @change="emit('queue-mode')"
       />
       队列模式（先攒着，稍后一键全部退回）</label
@@ -44,7 +44,7 @@
         type="button"
         ref="batchButton"
         class="btn btn-quiet btn-sm"
-        :disabled="returning"
+        :disabled="returning || queueNeedsSave || queueUnavailable"
         @click="emit('batch')"
       >
         全部退回
@@ -54,7 +54,16 @@
       正在退回，请等待处理结果。
     </p>
     <p v-if="saveError" class="alert alert-error" role="alert" data-return-error>
-      {{ saveError }} 退回理由与依据已保留，请重试。
+      {{ saveError }}
+      <button
+        v-if="queueNeedsSave"
+        type="button"
+        ref="saveQueueButton"
+        class="btn btn-secondary btn-sm"
+        @click="emit('save-queue')"
+      >
+        重试保存队列
+      </button>
     </p>
     <template #actions>
       <button type="button" class="btn btn-secondary" :disabled="returning" @click="emit('close')">
@@ -64,7 +73,7 @@
         type="button"
         ref="confirmButton"
         class="btn btn-danger"
-        :disabled="returning || !returnReason || !returnBasis.trim()"
+        :disabled="returning || queueNeedsSave || !returnReason || !returnBasis.trim()"
         @click="emit('confirm')"
       >
         {{ returning ? '退回中…' : queueMode ? '加入退回队列' : '立即退回' }}
@@ -78,6 +87,8 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { RETURN_REASONS } from '@/lib/returnQueue'
 const props = defineProps({
   returnModalOpen: Boolean,
+  queueNeedsSave: Boolean,
+  queueUnavailable: Boolean,
   ownReview: Boolean,
   pageNumber: [String, Number],
   returnQueue: { type: Array, default: () => [] },
@@ -89,6 +100,7 @@ const returnBasis = defineModel('returnBasis', { type: String, default: '' })
 const queueMode = defineModel('queueMode', { type: Boolean, default: false })
 const confirmButton = ref(null)
 const batchButton = ref(null)
+const saveQueueButton = ref(null)
 const pendingStatus = ref(null)
 watch(
   () => props.returning,
@@ -99,7 +111,7 @@ watch(
 )
 defineExpose({
   focus: () => confirmButton.value?.focus(),
-  focusBatch: () => batchButton.value?.focus()
+  focusBatch: () => (saveQueueButton.value || batchButton.value)?.focus()
 })
-const emit = defineEmits(['close', 'queue-mode', 'batch', 'confirm'])
+const emit = defineEmits(['close', 'queue-mode', 'batch', 'confirm', 'save-queue'])
 </script>

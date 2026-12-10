@@ -9,11 +9,7 @@ export function useProofreadFields({
   saveError,
   markChanged,
   scheduleDraftSave,
-  ownReview,
-  saving,
-  submittedHere,
-  leaseLost,
-  leaseToken,
+  readOnly,
   mobile,
   overview,
   currentField,
@@ -52,14 +48,7 @@ export function useProofreadFields({
   }
 
   async function insertText(char) {
-    if (
-      ownReview.value ||
-      saving.value ||
-      submittedHere.value ||
-      leaseLost.value ||
-      !leaseToken.value
-    )
-      return
+    if (readOnly.value) return
     if (mobile.value && overview.value) return
     const field = mobile.value ? currentField.value : activeField.value || rowHeaders.value[0]
     if (!field) return
@@ -182,7 +171,7 @@ export function useProofreadFields({
   }
 
   async function restoreField(header) {
-    if (!isFieldChanged(header)) return
+    if (readOnly.value || !isFieldChanged(header)) return
     editedRow.value[header] = String(originalRow.value[header] ?? '')
     activeField.value = header
     onTextChange()

@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import {
   archiveTaskDraft,
   clearTaskDraft,
@@ -25,13 +26,14 @@ export function useProofreadDrafts({
 }) {
   // This editor belongs to its mounting account even during forced auth teardown.
   const ownerUserId = currentUserId.value
+  const draftSaveFailed = ref(false)
   let draftTimer = null
   let savedFindingDraftAt = ''
 
   function scheduleDraftSave() {
     if (!draftReady.value) return
     clearDraftTimer()
-    draftStatus.value = '草稿保存中…'
+    if (!draftSaveFailed.value) draftStatus.value = '草稿保存中…'
     draftTimer = window.setTimeout(() => flushDraft(), 500)
   }
 
@@ -57,6 +59,7 @@ export function useProofreadDrafts({
           })
         savedFindingDraftAt = ''
         if (findingsDirty) findingsDirty.value = false
+        draftSaveFailed.value = false
         draftStatus.value = ''
         return { ok: true, saved: false }
       }
@@ -71,9 +74,11 @@ export function useProofreadDrafts({
       if (!draft) throw new Error('draft not saved')
       savedFindingDraftAt = draft.findingReviews ? draft.savedAt : ''
       if (findingsDirty) findingsDirty.value = false
+      draftSaveFailed.value = false
       draftStatus.value = `草稿已保存于 ${formatDraftTime(draft.savedAt)}`
       return { ok: true, saved: true }
     } catch {
+      draftSaveFailed.value = true
       draftStatus.value = '草稿保存失败，请勿关闭页面'
       return { ok: false, saved: false }
     }
@@ -138,6 +143,12 @@ export function useProofreadDrafts({
     )
   }
 
+  function flushDraftForDeparture() {
+    // With no pending input, keep a clean editor from removing another tab's
+    // draft. If the last input restored the source, persist that change now.
+    return flushDraft({ preserveExisting: draftTimer === null && !draftSaveFailed.value })
+  }
+
   function clearDraftTimer() {
     if (draftTimer) {
       window.clearTimeout(draftTimer)
@@ -154,6 +165,8 @@ export function useProofreadDrafts({
   return {
     scheduleDraftSave,
     flushDraft,
+    flushDraftForDeparture,
+    draftSaveFailed,
     restoreDraft,
     receiveVerificationContext,
     clearDraftTimer

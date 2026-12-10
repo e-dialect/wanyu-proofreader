@@ -22,10 +22,13 @@ export function returnQueueModeKey(userId) {
 
 export function loadReturnQueue(storage, userId) {
   if (!storage || !userId) return []
+  const raw = storage.getItem(returnQueueKey(userId))
   try {
-    const parsed = JSON.parse(storage.getItem(returnQueueKey(userId)) || '[]')
+    const parsed = JSON.parse(raw || '[]')
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((item) => item && typeof item.pageId === 'string' && typeof item.reason === 'string')
+    return parsed.filter(
+      (item) => item && typeof item.pageId === 'string' && typeof item.reason === 'string'
+    )
   } catch {
     return []
   }
