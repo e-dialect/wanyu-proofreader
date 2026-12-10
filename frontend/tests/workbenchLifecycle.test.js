@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ref, computed } from 'vue'
+import { ref, computed, defineAsyncComponent } from 'vue'
 
 const deferred = () => {
   let resolve, reject
@@ -32,6 +32,7 @@ function mountActions(view, resourceResults = []) {
   let reviewCancels = 0,
     resources = 0
   const environment = {
+    defineAsyncComponent,
     ref,
     computed,
     useRouter: () => ({ push: async (path) => pushes.push(path) }),

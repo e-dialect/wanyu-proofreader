@@ -15,33 +15,13 @@
       ></template
     ><template v-else>{{ text || emptyLabel }}</template>
   </component>
-  <span
-    v-if="fontNotice && fontState === 'loading'"
-    class="field-font-status"
-    role="status"
-    data-font-state="loading"
-    >字形正在加载，请稍候核对。</span
-  >
-  <span
-    v-else-if="fontNotice && fontState === 'error'"
-    class="field-font-status alert-error"
-    role="alert"
-    data-font-state="error"
-    >补充字体未加载：{{ unavailable.map(codePointLabel).join('、') }}；原字符已保留。<button
-      type="button"
-      class="btn btn-quiet btn-sm"
-      @click="retry"
-    >
-      重试字体
-    </button></span
-  >
+  <FieldFontStatus v-if="fontNotice" :text="text" />
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { codePointLabel } from '@/lib/rareCharacters'
+import FieldFontStatus from './FieldFontStatus.vue'
 import { exactFieldSegments } from '@/lib/fieldValue'
-import { useFontAvailability } from '@/composables/useFontAvailability'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
@@ -54,11 +34,6 @@ const props = defineProps({
 })
 const text = computed(() => String(props.value ?? ''))
 const parts = computed(() => exactFieldSegments(text.value, props.segments))
-const {
-  state: fontState,
-  unavailable,
-  retry
-} = useFontAvailability(computed(() => (props.fontNotice ? [text.value] : [])))
 </script>
 
 <style scoped>
@@ -66,10 +41,5 @@ const {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--font-rare), var(--font-ui);
-}
-.field-font-status {
-  display: block;
-  font-size: var(--text-xs);
-  user-select: none;
 }
 </style>

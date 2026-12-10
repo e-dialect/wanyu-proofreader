@@ -287,7 +287,7 @@
           </tr></template
         >
         <tr
-          v-for="({ page: pg, content, visibleFields }, idx) in presentedPages"
+          v-for="({ page: pg, content, visibleFields, recognitionSummary }, idx) in presentedPages"
           :key="pg.id"
           :data-entry-id="pg.id"
         >
@@ -295,7 +295,7 @@
             <label class="entry-checkbox-hit"
               ><input
                 type="checkbox"
-                :checked="selectedPendingIds.includes(pg.id)"
+                :checked="selectedIdSet.has(pg.id)"
                 :disabled="!isPending(pg) || mutatingRows"
                 :aria-label="`选择第 ${formatItemNo(pg.page_number, displayedPageOffset + idx)} 条`"
                 @change="toggleRowSelection(pg.id, $event.target.checked)"
@@ -365,9 +365,7 @@
                 />
               </AppDisclosure>
               <small v-if="pg.ocr_cells_json" class="ocr-cell-summary"
-                >识别时：<span
-                  v-for="state in ocrCellSummary(pg.ocr_cells_json)"
-                  :key="state.status"
+                >识别时：<span v-for="state in recognitionSummary" :key="state.status"
                   >{{ state.label }} {{ state.count }} 格
                 </span></small
               >
@@ -657,7 +655,8 @@ const presentedPages = computed(() =>
     return {
       page,
       content,
-      visibleFields
+      visibleFields,
+      recognitionSummary: page.ocr_cells_json ? ocrCellSummary(page.ocr_cells_json) : []
     }
   })
 )
@@ -669,6 +668,7 @@ const fontTexts = computed(() =>
   ])
 )
 
+const selectedIdSet = computed(() => new Set(selectedPendingIds.value))
 const showAdvanced = ref(false)
 const batchMode = ref(false)
 watch(importJob, () => {
@@ -710,8 +710,8 @@ function rowActions(page) {
   ]
   if (!importJob.value) {
     actions.push(
-      { label: '上移', action: 'up', disabled: !canMoveUp(page.id) || mutatingRows.value },
-      { label: '下移', action: 'down', disabled: !canMoveDown(page.id) || mutatingRows.value }
+      { label: '上移', action: 'up', disabled: !canMoveUp(page) || mutatingRows.value },
+      { label: '下移', action: 'down', disabled: !canMoveDown(page) || mutatingRows.value }
     )
   }
   return actions
@@ -720,8 +720,8 @@ function handleRowAction(page, action) {
   if (mutatingRows.value) return
   if (action === 'edit') openContentEdit(page)
   if (action === 'quality') openQualityDialog(page)
-  if (action === 'up' && canMoveUp(page.id)) movePendingRow(page.id, -1)
-  if (action === 'down' && canMoveDown(page.id)) movePendingRow(page.id, 1)
+  if (action === 'up' && canMoveUp(page)) movePendingRow(page.id, -1)
+  if (action === 'down' && canMoveDown(page)) movePendingRow(page.id, 1)
 }
 
 function clearSelection() {

@@ -1,4 +1,3 @@
-import { onCLS, onINP, onLCP } from 'web-vitals'
 import pb from '@/lib/pocketbase'
 import { createTelemetryQueue } from '@/lib/telemetry'
 import { setBusinessMetricReporter } from '@/lib/businessMetrics'
@@ -39,9 +38,15 @@ export function startTelemetry(router) {
   )
   const options = { reportSoftNavs: false, reportAllChanges: false }
   const collect = (metric) => queue?.record(metric)
-  onCLS(collect, options)
-  onINP(collect, options)
-  onLCP(collect, options)
+  void import('web-vitals')
+    .then(({ onCLS, onINP, onLCP }) => {
+      onCLS(collect, options)
+      onINP(collect, options)
+      onLCP(collect, options)
+    })
+    .catch(() => {
+      /* Optional observers must not interrupt the workspace. */
+    })
   setInterval(() => queue?.flush(), 30000)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void queue?.flush()

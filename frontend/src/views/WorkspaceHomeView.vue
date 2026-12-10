@@ -131,7 +131,9 @@
           v-if="primaryWork || (!workPending && !queueError && !(canManage && managedError))"
           class="workbench-still-life"
           aria-hidden="true"
-        ></div>
+        >
+          <span class="workbench-glass-reflection"></span>
+        </div>
       </section>
       <section
         v-if="remainingAttention.length"

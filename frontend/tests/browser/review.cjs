@@ -49,8 +49,7 @@ function waitForFindingPresentation(page, id, presented) {
   for (const admin of [false, true]) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(base + '/tests/fixtures/review.html' + (admin ? '?admin' : ''))
-    await page.waitForTimeout(1000)
-    await page.locator('.ipa-key').first().waitFor({ state: 'attached', timeout: 3000 })
+    await page.getByRole('button', { name: '字符键盘', exact: true }).waitFor()
     await openTray(page)
     if (admin) await page.getByRole('button', { name: '全部字段 3', exact: true }).click()
     await page.waitForFunction(() => !document.querySelector('.panel-loading'))
@@ -277,7 +276,7 @@ function waitForFindingPresentation(page, id, presented) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.evaluate(() => localStorage.clear())
     await page.goto(base + '/tests/fixtures/review.html' + (admin ? '?admin' : ''))
-    await page.locator('.ipa-key').first().waitFor({ state: 'attached' })
+    await page.getByRole('button', { name: '字符键盘', exact: true }).waitFor()
     await openTray(page)
     if (!admin) {
       const hints = page.getByRole('region', { name: '本条疑点' })
@@ -362,13 +361,19 @@ function waitForFindingPresentation(page, id, presented) {
       )
       await page.evaluate(() => localStorage.clear())
       await page.goto(base + '/tests/fixtures/review.html' + (admin ? '?admin' : ''))
-      await page.locator('.ipa-key').first().waitFor({ state: 'attached' })
+      await page.getByRole('button', { name: '字符键盘', exact: true }).waitFor()
+      assert.equal(
+        await page.locator('.ipa-key').count(),
+        0,
+        'Closed preset allocates no key buttons'
+      )
       await page.waitForFunction(() => !document.querySelector('.panel-loading'))
       await openTray(page)
       if (mobile) {
         await openTray(page)
         await page.getByRole('button', { name: '钉住', exact: true }).click()
       }
+      assert.equal(await page.locator('.ipa-key').count(), 24, 'Only the active group mounts')
       const category = page.getByRole('combobox', { name: '字符分组', exact: true })
       if ((await category.inputValue()) !== 'common-proofreading')
         throw Error('Wrong initial character group')

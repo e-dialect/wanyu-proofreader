@@ -1,7 +1,11 @@
 import target from './keyboardReadingSource.json' with { type: 'json' }
 import { codePointLabel } from './rareCharacters.js'
 
-const inventory = [...target.onsets, ...target.rimes]
+const readingsByIpa = new Map()
+for (const item of [...target.onsets, ...target.rimes]) {
+  if (!readingsByIpa.has(item.ipa)) readingsByIpa.set(item.ipa, [])
+  readingsByIpa.get(item.ipa).push(item)
+}
 const superscripts = {
   '⁰': '0',
   '¹': '1',
@@ -26,7 +30,7 @@ export function keyboardGuide(sections = []) {
       if (!values.has(key.value)) values.set(key.value, { key, section })
   }
   return [...values.values()].map(({ key, section }) => {
-    const matches = inventory.filter((item) => item.ipa === key.value)
+    const matches = readingsByIpa.get(key.value) || []
     let usage = key.hint || `点按后在光标处插入「${key.value}」；选区会被替换。`
     let inputExample = ''
     if (section.id === 'combining-marks') {
