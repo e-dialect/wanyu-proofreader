@@ -400,6 +400,56 @@ async function draftRecovery(browser) {
   await page.close()
 }
 
+async function retryRemainingReturnsAfterClose(browser) {
+  const page = await browser.newPage()
+  await installReviewRoutes(page)
+  const queueKey = 'fangji:return-queue:v1:fixture-user'
+  const items = ['page1', 'page2'].map((pageId) => ({
+    pageId,
+    reason: 'text_mismatch',
+    basis: '合成退回依据'
+  }))
+  await page.addInitScript(
+    ([key, queue]) => localStorage.setItem(key, JSON.stringify(queue)),
+    [queueKey, items]
+  )
+  const attempts = []
+  await page.route('**/pages/*/return-to-source', (route) => {
+    const pageId = new URL(route.request().url()).pathname.split('/').at(-2)
+    attempts.push(pageId)
+    if (attempts.length === 2)
+      return route.fulfill({ status: 503, json: { message: '合成测试：退回暂时不可用' } })
+    return route.fulfill({ json: { saved: true } })
+  })
+  await page.goto(base + '/tests/fixtures/review.html')
+  await page.waitForFunction(
+    () => document.querySelector('.proofread-textarea')?.readOnly === false
+  )
+  await page.locator('.task-actions-menu summary').click()
+  await page.getByRole('button', { name: '退回', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: /退回第/ })
+  await dialog.getByRole('button', { name: '全部退回' }).click()
+  await dialog.getByText(/1 条退回失败/).waitFor()
+  const storedQueue = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), queueKey)
+  assert.deepEqual(await storedQueue(), [items[1]])
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+
+  const retry = page.getByRole('button', { name: '重试剩余条目' })
+  await retry.press('Enter')
+  await retry.waitFor({ state: 'hidden' })
+  assert.deepEqual(attempts, ['page1', 'page2', 'page2'])
+  assert.deepEqual(await storedQueue(), [])
+  assert.equal(
+    await page
+      .locator('.proofread-textarea')
+      .first()
+      .evaluate((el) => el.readOnly),
+    true
+  )
+  await page.close()
+}
+
 async function discardFailedDraft(browser) {
   const page = await browser.newPage()
   const { state } = await installReviewRoutes(page)
@@ -515,7 +565,10 @@ async function discardFailedDraft(browser) {
       await page.close()
     }
     await draftRecovery(browser)
-    if (!baseline) await discardFailedDraft(browser)
+    if (!baseline) {
+      await retryRemainingReturnsAfterClose(browser)
+      await discardFailedDraft(browser)
+    }
     const feedback = []
     if (!baseline)
       for (const width of [1440, 390]) feedback.push(await stableFeedback(browser, width))

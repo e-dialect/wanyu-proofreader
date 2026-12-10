@@ -59,12 +59,17 @@
           >
         </AppStatusPanel>
         <AppStatusPanel
-          v-if="queueNeedsSave && !returnModalOpen"
+          v-if="!returnModalOpen && (queueNeedsSave || canRetryReturnQueue)"
           state="error"
-          title="退回队列尚未保存"
-          message="本页已记录退回结果。请在刷新或离开前保存本机队列。"
-          retry-label="重试保存队列"
-          @retry="saveQueueFromEditor"
+          :title="queueNeedsSave ? '退回队列尚未保存' : '有条目退回失败'"
+          :message="
+            queueNeedsSave
+              ? '本页已记录退回结果。请在刷新或离开前保存本机队列。'
+              : `${returnQueue.length} 条仍在退回队列，可以重试。`
+          "
+          :retry-label="queueNeedsSave ? '重试保存队列' : '重试剩余条目'"
+          :busy="returning || reclaiming"
+          @retry="retryQueueFromEditor"
         />
         <ProofreadTaskFeedback
           :saved="saved"
@@ -384,6 +389,7 @@ const {
   queueError,
   queueUnavailable,
   queueNeedsSave,
+  canRetryReturnQueue,
   retryQueueSave,
   persistQueueMode,
   batchReturn,
@@ -435,9 +441,10 @@ watch(findingsExpanded, (expanded) => {
   if (expanded) researchTelemetry.value?.expandFindings()
 })
 
-async function saveQueueFromEditor() {
-  await retryQueueSave()
-  if (!queueNeedsSave.value) {
+async function retryQueueFromEditor() {
+  if (queueNeedsSave.value) await retryQueueSave()
+  else await batchReturn()
+  if (!queueNeedsSave.value && !canRetryReturnQueue.value) {
     fields.value?.querySelector('.proofread-field--active')?.focus({ preventScroll: true })
   }
 }

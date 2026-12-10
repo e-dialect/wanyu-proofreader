@@ -475,7 +475,9 @@ export function useProofreadEditor() {
   const {
     openReturnModal,
     closeReturnModal,
+    resetReturnDialog,
     retryQueueSave,
+    canRetryReturnQueue,
     queueNeedsSave,
     queueError,
     queueUnavailable,
@@ -485,6 +487,7 @@ export function useProofreadEditor() {
     returnConfirmButton
   } = useProofreadReturn({
     readOnly,
+    taskActionBusy,
     page,
     currentUserId,
     returnReason,
@@ -643,11 +646,7 @@ export function useProofreadEditor() {
     releasing.value = false
     reclaiming.value = false
     renewingLease.value = false
-    returning.value = false
-    returnModalOpen.value = false
-    returnReason.value = ''
-    returnBasis.value = ''
-    queueError.value = ''
+    resetReturnDialog()
     sourceChecked.value = false
     verificationContext.value = null
     restoredLocalDraft.value = null
@@ -988,6 +987,7 @@ export function useProofreadEditor() {
     queueError,
     queueUnavailable,
     queueNeedsSave,
+    canRetryReturnQueue,
     retryQueueSave,
     persistQueueMode,
     batchReturn,

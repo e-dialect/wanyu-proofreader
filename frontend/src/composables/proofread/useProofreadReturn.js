@@ -1,4 +1,4 @@
-import { nextTick, ref, unref } from 'vue'
+import { computed, nextTick, ref, unref } from 'vue'
 import { claimNextProjectPage, returnToSource } from '../../services/pagesService.js'
 import {
   flushReturnQueue,
@@ -11,6 +11,7 @@ import { getPbMessage, getPbStatus } from '../../utils/pbErrors.js'
 
 export function useProofreadReturn({
   readOnly,
+  taskActionBusy,
   page,
   currentUserId,
   returnReason,
@@ -38,7 +39,10 @@ export function useProofreadReturn({
   const queueUnavailable = ref(false)
   const queueError = ref('')
   const queueWriteFailure = '本机退回队列尚未更新。请重试保存队列，刷新可能显示旧记录。'
-  let returnedCurrentDuringDialog = false
+  const returnedCurrentTask = ref(false)
+  const canRetryReturnQueue = computed(
+    () => returnedCurrentTask.value && returnQueue.value.length > 0
+  )
   function persistRemainingQueue() {
     try {
       saveReturnQueue(window.localStorage, returnQueue.value, currentUserId.value)
@@ -64,7 +68,7 @@ export function useProofreadReturn({
   function openReturnModal() {
     if (readOnly.value) return
     saveError.value = ''
-    returnedCurrentDuringDialog = false
+    returnedCurrentTask.value = false
     returnReason.value = ''
     returnBasis.value = ''
     queueError.value = queueNeedsSave.value ? queueWriteFailure : ''
@@ -84,6 +88,15 @@ export function useProofreadReturn({
 
   function closeReturnModal() {
     if (!returning.value) returnModalOpen.value = false
+  }
+
+  function resetReturnDialog() {
+    returning.value = false
+    returnModalOpen.value = false
+    returnReason.value = ''
+    returnBasis.value = ''
+    queueError.value = ''
+    returnedCurrentTask.value = false
   }
 
   function persistQueueMode() {
@@ -152,8 +165,8 @@ export function useProofreadReturn({
 
   async function batchReturn() {
     if (
-      (readOnly.value && !returnedCurrentDuringDialog) ||
-      returning.value ||
+      taskActionBusy.value ||
+      (readOnly.value && !canRetryReturnQueue.value) ||
       !returnQueue.value.length ||
       queueNeedsSave.value ||
       queueUnavailable.value
@@ -177,7 +190,7 @@ export function useProofreadReturn({
           if (!isCurrentCase(scope)) return
           await returnToSource(item.pageId, { reason: item.reason, basis: item.basis })
           if (isCurrentCase(scope) && item.pageId === page.value?.id) {
-            returnedCurrentDuringDialog = true
+            returnedCurrentTask.value = true
             markLeaseLost('当前条目已退回资料接入，可返回任务列表或重新领取。')
           }
         },
@@ -230,7 +243,9 @@ export function useProofreadReturn({
   return {
     openReturnModal,
     closeReturnModal,
+    resetReturnDialog,
     retryQueueSave,
+    canRetryReturnQueue,
     queueError,
     queueNeedsSave,
     queueUnavailable,
