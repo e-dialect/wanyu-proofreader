@@ -1,7 +1,9 @@
 <template>
   <section class="card project-section feedback-review" aria-labelledby="source-feedback-heading">
     <header class="feedback-heading">
-      <h3 id="source-feedback-heading">原文定位反馈</h3>
+      <h3 id="source-feedback-heading">
+        <AppIcon name="annotation" class="app-icon--section" />原文定位反馈
+      </h3>
       <AppButton v-if="!accessLost" size="sm" variant="ghost" :disabled="busy" @click="load(0)">
         <AppIcon name="refresh" />刷新待核对反馈
       </AppButton>
@@ -97,8 +99,9 @@
                   variant="primary"
                   :disabled="busy || !canAccept"
                   @click="decide('accept')"
-                  >采纳建议框</AppButton
                 >
+                  <AppIcon name="frame-check" />采纳建议框
+                </AppButton>
                 <AppButton :disabled="busy" @click="decide('dismiss')"
                   >已核对，保留共享定位</AppButton
                 >
@@ -300,6 +303,9 @@ onBeforeUnmount(clearPreview)
   justify-content: space-between;
 }
 .feedback-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   color: var(--ink);
   font: 650 var(--text-entry) / 1.5 var(--font-display);
 }

@@ -6,7 +6,7 @@
     aria-haspopup="dialog"
     @click="open"
   >
-    <AppIcon name="pencil" />定位反馈
+    <AppIcon name="annotation" />定位反馈
   </button>
   <Teleport to="body">
     <dialog
@@ -46,7 +46,7 @@
               <input v-model="attach" type="checkbox" /> 附上我的建议框
             </label>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="saving" @click="edit">
-              <AppIcon name="pencil" />
+              <AppIcon name="frame-edit" />
               {{ suggestion || currentRect ? '调整定位框' : '手画定位框' }}
             </button>
           </div>
@@ -158,8 +158,8 @@ onBeforeUnmount(() => controller?.abort())
 }
 .position-trigger .app-icon,
 .position-geometry .app-icon {
-  width: 1em;
-  height: 1em;
+  width: 1.1rem;
+  height: 1.1rem;
 }
 .position-dialog {
   width: min(30rem, calc(100% - var(--space-6)));

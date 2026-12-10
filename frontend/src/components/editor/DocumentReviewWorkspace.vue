@@ -129,12 +129,12 @@
             <div class="editor-toolbar pdf-page-navigation" role="group" aria-label="PDF 页码导航">
               <button
                 ref="previousPage"
-                class="pdf-tool"
+                class="pdf-tool pdf-tool--icon"
                 :disabled="currentPdfPage <= allowedPdfPages[0]"
                 aria-label="上一页原文"
                 @click="navigatePdfPage(currentPdfPage - 1, 'previousPage')"
               >
-                ‹
+                <AppIcon name="chevron-left" />
               </button>
               <label class="pdf-page-control"
                 ><span class="sr-only">PDF 页码</span
@@ -151,12 +151,12 @@
               /></label>
               <button
                 ref="nextPage"
-                class="pdf-tool"
+                class="pdf-tool pdf-tool--icon"
                 :disabled="currentPdfPage >= allowedPdfPages[1]"
                 aria-label="下一页原文"
                 @click="navigatePdfPage(currentPdfPage + 1, 'nextPage')"
               >
-                ›
+                <AppIcon name="chevron-right" />
               </button>
             </div>
           </template>
@@ -188,7 +188,7 @@
           <template #position-status>
             <div v-if="canCorrect && repairMode" class="source-position-controls">
               <p class="position-hint" role="status">
-                <AppIcon name="pencil" />
+                <AppIcon name="frame-edit" />
                 <span>{{ repairHint }}</span>
               </p>
               <div class="repair-actions" role="group" aria-label="修正定位框">
@@ -206,7 +206,7 @@
                   class="btn btn-secondary btn-sm"
                   @click="repairMode = 'line'"
                 >
-                  补一行
+                  <AppIcon name="line-add" />补一行
                 </button>
                 <button
                   type="button"
@@ -228,7 +228,7 @@
               v-else-if="canCorrect && !visibleSourceRegion && candidates.length"
               class="source-finding-note position-hint"
             >
-              <AppIcon name="search" />
+              <AppIcon name="scan-lines" />
               <span
                 ><strong>{{ candidates.length }} 个候选框</strong> · 点选原文中的框查看局部</span
               >
@@ -881,6 +881,10 @@ function applyPdfPageInput() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+.repair-actions .app-icon {
+  width: 1rem;
+  height: 1rem;
 }
 .source-view-options {
   display: inline-flex;

@@ -1,7 +1,7 @@
 <template>
   <section class="localization" aria-label="扫描原文批量定位">
     <header class="localization-heading">
-      <AppIcon name="source" />
+      <AppIcon name="scan-lines" class="app-icon--section" />
       <div>
         <h5>扫描原文批量定位</h5>
         <p class="text-sm text-muted">
@@ -202,13 +202,7 @@ defineExpose({ busy })
 .localization-heading {
   display: flex;
   gap: var(--space-3);
-  align-items: baseline;
-}
-.localization-heading > .app-icon {
-  flex: none;
-  align-self: flex-start;
-  margin-block-start: var(--space-1);
-  color: var(--primary);
+  align-items: flex-start;
 }
 .localization-heading h5 {
   margin-block-end: var(--space-1);
