@@ -23,6 +23,7 @@
     <AppStatusPanel
       v-if="loadError"
       state="error"
+      :title="hasValue ? '项目目录未更新，当前显示上次结果。' : '暂时无法读取项目目录。'"
       :message="loadError"
       retry-label="重新加载"
       @retry="loadProjects"
@@ -41,13 +42,43 @@
         /></RouterLink>
       </div>
     </div>
+    <div
+      v-if="scopedProjects.length"
+      class="directory-filter"
+      role="search"
+      aria-label="当前项目目录"
+    >
+      <label class="directory-filter__field">
+        <span class="sr-only">搜索项目名称或简介</span>
+        <AppIcon name="search" />
+        <input
+          ref="searchInput"
+          v-model="search"
+          type="search"
+          class="form-control"
+          autocomplete="off"
+          placeholder="搜索项目名称或简介"
+        />
+      </label>
+      <AppButton v-if="search" size="sm" variant="ghost" @click="clearSearch">清除搜索</AppButton>
+      <span v-if="projects.length" class="directory-filter__count" role="status">
+        {{ search.trim() ? '找到' : '共' }} {{ projects.length }} 个项目
+      </span>
+    </div>
     <AppStatusPanel
       v-if="loading && !hasValue"
       data-route-panel
       state="pending"
       message="正在加载项目…"
     />
-    <div v-else-if="hasValue && projects.length === 0" data-route-panel class="empty-state card">
+    <AppStatusPanel
+      v-else-if="scopedProjects.length && !projects.length"
+      data-route-panel
+      state="empty"
+      reason="none"
+      message="没有匹配的项目。请更换关键词或清除搜索。"
+    />
+    <div v-else-if="hasValue && !scopedProjects.length" data-route-panel class="empty-state card">
       <img
         class="catalog-illustration"
         src="@/assets/catalog-folio.webp"
@@ -69,9 +100,16 @@
         >浏览项目</RouterLink
       >
     </div>
-    <section v-else class="project-card-grid" data-route-panel aria-label="项目列表">
+    <section
+      v-else-if="projects.length"
+      ref="projectList"
+      class="project-card-grid"
+      data-route-panel
+      tabindex="-1"
+      aria-label="项目列表"
+    >
       <form
-        v-for="project in projects"
+        v-for="project in pageProjects"
         :key="project.id"
         class="project-work-card"
         :aria-label="project.name"
@@ -110,8 +148,17 @@
             autocomplete="off"
             placeholder="输入管理员提供的口令"
             :readonly="Boolean(joining)"
+            required
+            :aria-describedby="
+              joinErrorProjectId === project.id ? 'project-join-error' : undefined
+            "
         /></label>
-        <p v-if="joinErrorProjectId === project.id" class="alert alert-error" role="alert">
+        <p
+          v-if="joinErrorProjectId === project.id"
+          id="project-join-error"
+          class="alert alert-error"
+          role="alert"
+        >
           {{ joinError }}
         </p>
         <footer class="project-work-card__footer">
@@ -143,16 +190,24 @@
         </footer>
       </form>
     </section>
+    <AppPagination
+      v-if="totalPages > 1"
+      label="项目目录分页"
+      :page="pageNumber"
+      :total-pages="totalPages"
+      @change="changePage"
+    />
   </main>
 </template>
 <script setup>
 import { vSharedElement } from '@/lib/sharedMotion'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import ProjectHubTabs from '@/components/ProjectHubTabs.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppButton from '@/components/AppButton.vue'
+import AppPagination from '@/components/AppPagination.vue'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import '@/styles/work-catalog.css'
 import { useAsyncResource } from '@/composables/useAsyncResource'
@@ -187,13 +242,53 @@ const joinedProject = computed(() => {
   const project = directory.value.get(lastJoinedProjectId.value)
   return project?.capabilities.isMember ? project : null
 })
-const projects = computed(() =>
+const scopedProjects = computed(() =>
   [...directory.value.values()].filter((project) =>
     view.value === 'mine'
       ? project.capabilities.isMember
       : !project.capabilities.isMember && ['public', 'password'].includes(project.access_mode)
   )
 )
+const search = ref('')
+const searchInput = ref(null)
+const projectList = ref(null)
+const pageNumber = ref(1)
+const pageSize = 24
+const projects = computed(() => {
+  const term = search.value.trim().toLocaleLowerCase()
+  return term
+    ? scopedProjects.value.filter((project) =>
+        [project.name, project.description].some((field) =>
+          field?.toLocaleLowerCase().includes(term)
+        )
+      )
+    : scopedProjects.value
+})
+const totalPages = computed(() => Math.ceil(projects.value.length / pageSize))
+const pageProjects = computed(() => {
+  const start = (pageNumber.value - 1) * pageSize
+  return projects.value.slice(start, start + pageSize)
+})
+watch(view, () => {
+  search.value = ''
+  pageNumber.value = 1
+})
+watch(search, () => {
+  pageNumber.value = 1
+})
+watch(totalPages, (count) => {
+  pageNumber.value = Math.min(pageNumber.value, Math.max(1, count))
+})
+async function changePage(number) {
+  pageNumber.value = number
+  await nextTick()
+  projectList.value?.focus({ preventScroll: true })
+  projectList.value?.scrollIntoView({ block: 'start' })
+}
+function clearSearch() {
+  search.value = ''
+  searchInput.value?.focus()
+}
 async function loadProjects() {
   // Keep successful join responses until a fresh directory snapshot replaces them.
   const knownJoins = confirmedJoins.value
@@ -249,6 +344,38 @@ function roleLabel(role) {
 </script>
 
 <style scoped>
+.directory-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.directory-filter__field {
+  position: relative;
+  flex: 1 1 15rem;
+  max-width: 22rem;
+  min-width: 0;
+}
+.directory-filter__field .app-icon {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+.directory-filter__field input {
+  padding-inline-start: calc(var(--space-3) + 20px + var(--space-2));
+}
+.directory-filter__count {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+.project-joined-banner [role='status'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .project-joined-actions {
   display: flex;
   flex-wrap: wrap;

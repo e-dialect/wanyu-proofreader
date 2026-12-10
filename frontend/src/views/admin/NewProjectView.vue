@@ -11,19 +11,17 @@
         创建后回到练习步骤。请在这里使用练习包与配套原文，正式资料请另选项目。
       </p>
     </div>
-    <div v-else class="alert mb-4" role="note">
-      <strong>创建后如何准备文件？</strong>
-      <p class="text-sm mt-2">
-        可仅上传 PDF（原文预览；启用本地文字层提取后可另行提取；不支持扫描页）、仅导入
-        CSV（可校对但没有原文预览）， 或先上传 PDF 再预检 CSV（推荐，条目会固定关联预检时的 PDF）。
-      </p>
-      <RouterLink class="text-sm" to="/admin/guide/project-files">
-        查看完整的 PDF、CSV 和校对页面说明
-      </RouterLink>
-    </div>
 
     <div class="card">
-      <div v-if="checkingPermission" class="text-muted">正在检查创建权限…</div>
+      <AppStatusPanel v-if="checkingPermission" state="pending" message="正在检查创建权限…" />
+      <AppStatusPanel
+        v-else-if="permissionError"
+        state="error"
+        title="暂时无法确认项目创建权限"
+        :message="permissionError"
+        retry-label="重新检查权限"
+        @retry="checkPermission"
+      />
       <div
         v-else-if="!auth.canCreateProjects && !createdProject"
         class="alert alert-error"
@@ -46,6 +44,7 @@
               v-model="form.name"
               type="text"
               class="form-control"
+              maxlength="500"
               :placeholder="isPractice ? '如：我的校对练习' : '如：《莆田方言词典》校对项目'"
               required
             />
@@ -58,7 +57,12 @@
               class="access-mode-option"
               :class="{ 'is-selected': form.accessMode === mode.value }"
             >
-              <input v-model="form.accessMode" type="radio" :value="mode.value" />
+              <input
+                v-model="form.accessMode"
+                type="radio"
+                name="project-access-mode"
+                :value="mode.value"
+              />
               <span
                 ><strong>{{ mode.label }}</strong
                 ><small>{{ mode.description }}</small></span
@@ -90,37 +94,48 @@
           </AppField>
         </fieldset>
         <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
-        <div v-if="success" class="alert alert-success" role="status">
+        <div v-if="success && !error" class="alert alert-success" role="status">
           {{
             isPractice ? '练习项目已创建，正在返回练习步骤。' : '项目已创建，正在打开材料工作区。'
           }}
         </div>
 
         <div class="flex gap-3">
-          <button type="submit" class="btn btn-primary" :disabled="loading">
+          <AppButton
+            type="submit"
+            variant="primary"
+            :loading="loading"
+            :loading-label="createdProject ? '正在打开…' : '创建中…'"
+          >
             {{
-              loading
-                ? createdProject
-                  ? '正在打开…'
-                  : '创建中…'
-                : createdProject
-                  ? isPractice
-                    ? '返回练习步骤'
-                    : '打开材料工作区'
-                  : isPractice
-                    ? '创建练习项目'
-                    : '创建项目'
+              createdProject
+                ? isPractice
+                  ? '返回练习步骤'
+                  : '打开材料工作区'
+                : isPractice
+                  ? '创建练习项目'
+                  : '创建项目'
             }}
-          </button>
+          </AppButton>
           <RouterLink :to="backTarget" class="btn btn-secondary">取消</RouterLink>
         </div>
       </form>
     </div>
+    <AppDisclosure v-if="!isPractice" class="mt-4" label="创建后如何准备文件？">
+      <p>
+        有原文和条目时，先上传 PDF，再预检 CSV。条目会关联到预检时的原文。 仅导入 CSV
+        也能开始校对。仅上传 PDF 时可以预览原文，启用文字层提取后还可提取非扫描页。
+      </p>
+      <RouterLink to="/admin/guide/project-files">查看 PDF、CSV 和校对页面说明</RouterLink>
+    </AppDisclosure>
   </main>
 </template>
 
 <script setup>
 import AppField from '@/components/AppField.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppDisclosure from '@/components/AppDisclosure.vue'
+import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { createProject } from '@/services/projectsService'
@@ -141,7 +156,8 @@ const backTarget = computed(() =>
   isPractice.value ? practiceGuideTarget(currentPractice(''), route.query) : '/admin'
 )
 const loading = ref(false)
-const checkingPermission = ref(true)
+const checkingPermission = ref(false)
+const permissionError = ref('')
 const error = ref('')
 const success = ref(false)
 const createdProject = ref(null)
@@ -172,21 +188,26 @@ const accessModes = [
   { value: 'password', label: '口令加入', description: '输入正确项目口令后成为持久成员。' }
 ]
 
-onMounted(async () => {
+async function checkPermission() {
+  if (checkingPermission.value) return
+  checkingPermission.value = true
+  permissionError.value = ''
   const isCurrent = currentSession()
   try {
     await auth.loadAccessContext({ force: true, signal: permissionController.signal })
   } catch (e) {
-    if (isCurrent()) error.value = getPbMessage(e, '无法检查项目创建权限。')
+    if (isCurrent()) permissionError.value = getPbMessage(e, '请稍后重新检查。')
   } finally {
     if (isCurrent()) checkingPermission.value = false
   }
-})
+}
+onMounted(checkPermission)
 
 async function handleSubmit() {
   if (
     loading.value ||
     checkingPermission.value ||
+    permissionError.value ||
     (!createdProject.value && !auth.canCreateProjects)
   )
     return
@@ -212,7 +233,7 @@ async function handleSubmit() {
       void auth.loadAccessContext({ force: true }).catch(() => {})
     }
     if (!isCurrent()) return
-    await router.replace(
+    const navigationFailure = await router.replace(
       isPractice.value
         ? practiceGuideTarget(currentPractice(createdProject.value.id), route.query)
         : {
@@ -220,6 +241,7 @@ async function handleSubmit() {
             query: { section: 'materials', view: 'import' }
           }
     )
+    if (navigationFailure) throw navigationFailure
   } catch (e) {
     if (!isCurrent()) return
     error.value = createdProject.value
