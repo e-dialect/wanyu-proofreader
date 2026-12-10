@@ -79,6 +79,8 @@ function restorePage() {
 function deactivate(backdrop) {
   backdrop.inert = true
   backdrop.setAttribute('aria-hidden', 'true')
+  // Closing restores keyboard shortcuts while the visual transition finishes.
+  backdrop.querySelector('.confirmation-dialog')?.removeAttribute('aria-modal')
 }
 
 function onBackdrop() {
