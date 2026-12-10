@@ -4,7 +4,15 @@
       输入万语校坊账号的邮箱。未设置邮箱的志愿者请联系项目管理员；外部账号请到对应平台恢复。
     </p>
     <p v-if="loading" role="status">正在检查邮箱服务…</p>
-    <div v-if="error" class="alert alert-error mb-4" role="alert">{{ error }}</div>
+    <AppStatusPanel
+      v-if="capabilitiesFailed"
+      class="mb-4"
+      state="error"
+      message="暂时无法检查邮箱恢复服务。"
+      retry-label="重新检查"
+      @retry="loadRecoveryCapabilities"
+    />
+    <div v-else-if="error" class="alert alert-error mb-4" role="alert">{{ error }}</div>
     <div v-if="message" class="alert alert-success mb-4" role="status">{{ message }}</div>
     <form
       v-if="!done && !loading && (action !== 'recover' || emailEnabled)"
@@ -76,6 +84,7 @@
   </AuthLayout>
 </template>
 <script setup>
+import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import AppField from '@/components/AppField.vue'
 import AuthLayout from '@/components/AuthLayout.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -111,14 +120,15 @@ const busy = ref(false),
   loading = ref(false),
   done = ref(false),
   emailEnabled = ref(false)
+const capabilitiesFailed = ref(false)
 const scope = createAccountViewScope(() => `${action.value}|${route.hash || ''}`)
 onBeforeUnmount(() => scope.dispose())
 watch(
   () => [action.value, route.hash],
   async () => {
     scope.invalidate()
-    const ticket = scope.capture()
     token.value = takeAccountActionToken(window.location, window.history)
+    capabilitiesFailed.value = false
     error.value = ''
     message.value = ''
     done.value = false
@@ -131,20 +141,28 @@ watch(
       if (!token.value) error.value = '链接缺少有效凭据，请从最新邮件重新打开。'
       return
     }
-    loading.value = true
-    try {
-      const capabilities = await accountCapabilities({ signal: ticket.signal })
-      if (!scope.isCurrent(ticket)) return
-      emailEnabled.value = Boolean(capabilities.emailActionsEnabled)
-      if (!emailEnabled.value) error.value = '本站尚未启用邮箱恢复，请联系项目管理员协助恢复账号。'
-    } catch {
-      if (scope.isCurrent(ticket)) error.value = '暂时无法检查恢复服务，请稍后重试。'
-    } finally {
-      if (scope.isCurrent(ticket)) loading.value = false
-    }
+    await loadRecoveryCapabilities()
   },
   { immediate: true, flush: 'sync' }
 )
+
+async function loadRecoveryCapabilities() {
+  if (action.value !== 'recover' || loading.value) return
+  const ticket = scope.capture()
+  loading.value = true
+  capabilitiesFailed.value = false
+  error.value = ''
+  try {
+    const capabilities = await accountCapabilities({ signal: ticket.signal })
+    if (!scope.isCurrent(ticket)) return
+    emailEnabled.value = Boolean(capabilities.emailActionsEnabled)
+    if (!emailEnabled.value) error.value = '本站尚未启用邮箱恢复，请联系项目管理员协助恢复账号。'
+  } catch {
+    if (scope.isCurrent(ticket)) capabilitiesFailed.value = true
+  } finally {
+    if (scope.isCurrent(ticket)) loading.value = false
+  }
+}
 
 async function submit() {
   if (busy.value) return

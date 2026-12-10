@@ -43,10 +43,11 @@ export function createAuthService(pb) {
     )
   }
 
-  async function listExternalProviders() {
+  async function listExternalProviders({ signal } = {}) {
     const response = await pb.send('/api/fangji/auth/providers', {
       method: 'GET',
-      requestKey: null
+      requestKey: null,
+      signal
     })
     return Array.isArray(response?.providers) ? response.providers : []
   }

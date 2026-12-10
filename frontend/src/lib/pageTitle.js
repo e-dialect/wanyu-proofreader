@@ -2,6 +2,7 @@ const PAGE_TITLES = {
   WorkspaceHome: '工作台',
   ContributionLeaderboard: '贡献排行榜',
   Login: '登录',
+  NotFound: '找不到这个页面',
   AccountSecurity: '账户安全',
   AccountAction: '账户验证与恢复',
   Register: '注册',
