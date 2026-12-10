@@ -2,7 +2,10 @@
   <main class="auth-container">
     <div class="auth-card">
       <div ref="cover" class="auth-identity" @pointermove="tilt" @pointerleave="rest">
-        <div class="auth-art" aria-hidden="true"></div>
+        <picture class="auth-art" aria-hidden="true">
+          <source media="(max-width: 700px)" srcset="@/assets/river-bridge-banner.webp" />
+          <img src="@/assets/river-bridge-print.webp" alt="" width="960" height="1200" />
+        </picture>
         <div class="auth-motes" aria-hidden="true"><i v-for="n in 5" :key="n"></i></div>
         <div class="auth-wordmark">
           <img src="/favicon.svg" alt="" width="40" height="40" />
@@ -91,11 +94,18 @@ defineProps({
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    var(--glass-reeds) right / 13% 100% no-repeat,
-    var(--folio-shade),
-    var(--canvas-indigo) var(--folio-art) center / cover no-repeat;
-  background-blend-mode: normal, normal, luminosity;
+}
+.auth-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.auth-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--cover-shade);
 }
 .auth-identity .auth-wordmark {
   position: relative;
@@ -242,21 +252,15 @@ defineProps({
     min-height: 108px;
     padding: var(--space-5);
   }
-  .auth-art {
-    background-blend-mode: normal, normal, normal, luminosity;
-    background-image:
-      var(--glass-reeds), linear-gradient(90deg, var(--canvas-indigo) 28%, transparent 90%),
-      var(--folio-shade), var(--folio-art);
-    background-size:
-      13% 100%,
-      cover,
-      cover,
-      cover;
-    background-position:
-      right,
-      center,
-      center,
-      center 56%;
+  .auth-art::after {
+    background:
+      linear-gradient(
+        90deg,
+        var(--surface-raised) 4rem,
+        color-mix(in srgb, var(--surface-raised) 93%, transparent) 12.5rem,
+        transparent min(95%, 17.5rem)
+      ),
+      var(--cover-shade);
   }
   .auth-content {
     padding: var(--space-5) clamp(0.75rem, 4vw, 1.75rem);

@@ -60,7 +60,6 @@
   --glass-panel: var(--surface-raised);
   --glass-edge: rgb(255 255 255 / 85%);
   --glass-sheen: none;
-  --glass-reeds: none;
   --button-sheen: none;
   --glass-face: var(--glass-sheen), var(--glass-panel);
   --paper-grain: url('./assets/paper-fibers.png') 0 0 / 192px 192px repeat;
@@ -70,8 +69,7 @@
     0 6px 12px -8px var(--slate-shadow);
   --glass-filter: none;
   --scrim-filter: none;
-  --folio-shade: none;
-  --folio-art: url('./assets/glass-folio.webp');
+  --cover-shade: none;
   --canvas-light: #fbf2e5;
   --canvas-indigo: #dcdff2;
   --canvas-mist: #ede3dc;
@@ -240,14 +238,6 @@
         transparent 69%,
         rgb(152 156 195 / 11%)
       );
-      --glass-reeds: repeating-linear-gradient(
-        90deg,
-        rgb(58 60 106 / 12%) 0,
-        rgb(255 249 240 / 25%) 1px,
-        rgb(253 252 255 / 10%) 3px,
-        transparent 6px,
-        rgb(65 64 106 / 9%) 8px
-      );
       --button-sheen: linear-gradient(
         155deg,
         rgb(252 251 255 / 14%),
@@ -264,11 +254,6 @@
       :root {
         --glass-panel: rgb(41 43 62 / 87%);
         --glass-sheen: linear-gradient(135deg, rgb(194 199 234 / 6%), transparent 56%);
-        --glass-reeds: repeating-linear-gradient(
-          90deg,
-          transparent 0 5px,
-          rgb(196 201 240 / 9%) 6px 8px
-        );
         --button-sheen: none;
         --surface-nav: rgb(29 30 46 / 92%);
         --surface-float: rgb(44 45 65 / 98%);
@@ -312,7 +297,12 @@
     --canvas-indigo: #292e50;
     --canvas-mist: #322c3e;
     --glass-edge: rgb(208 206 235 / 16%);
-    --folio-shade: linear-gradient(125deg, rgb(23 23 46 / 88%) 10%, rgb(23 23 46 / 48%) 70%);
+    --cover-shade: linear-gradient(
+      145deg,
+      rgb(21 22 34 / 86%) 3%,
+      rgb(21 22 34 / 62%) 27%,
+      rgb(21 22 34 / 18%) 67%
+    );
     --paper-grain: none;
     --canvas-leaves: none;
     --overlay: rgb(9 10 19 / 75%);
@@ -355,7 +345,6 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root {
     --glass-sheen: none;
-    --glass-reeds: none;
     --button-sheen: none;
     --paper-grain: none;
     --shadow-sheet: none;
