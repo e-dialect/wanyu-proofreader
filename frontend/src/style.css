@@ -1973,6 +1973,12 @@ tr:hover td {
   -webkit-backdrop-filter: var(--scrim-filter);
   backdrop-filter: var(--scrim-filter);
 }
+.modal-backdrop:not([inert]) {
+  pointer-events: auto;
+}
+.modal-backdrop--covered {
+  visibility: hidden;
+}
 .confirmation-dialog {
   display: grid;
   position: relative;

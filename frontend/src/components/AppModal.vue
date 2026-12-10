@@ -4,7 +4,9 @@
       <div
         v-if="open"
         class="modal-backdrop"
-        :class="{ 'modal-backdrop--drawer': drawer }"
+        :class="{ 'modal-backdrop--drawer': drawer, 'modal-backdrop--covered': !topmost }"
+        :inert="!topmost || undefined"
+        :aria-hidden="!topmost || undefined"
         role="presentation"
         @mousedown.self="!closeOnBackdrop && $event.preventDefault()"
         @click.self="onBackdrop"
@@ -13,7 +15,7 @@
           ref="dialogRef"
           class="confirmation-dialog"
           role="dialog"
-          aria-modal="true"
+          :aria-modal="topmost || undefined"
           :aria-labelledby="titleId"
           tabindex="-1"
           @keydown="onKeydown"
@@ -31,8 +33,16 @@
   </Teleport>
 </template>
 
+<script>
+import { shallowReactive } from 'vue'
+
+// Teleported dialogs can belong to different parts of the same workspace.
+const layers = shallowReactive([])
+</script>
+
 <script setup>
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useBodyScrollLock } from 'reka-ui'
 import { initialFocusTarget, wrapFocus } from '@/lib/modalFocus'
 
 const props = defineProps({
@@ -46,22 +56,22 @@ const props = defineProps({
 
 const emit = defineEmits(['close'])
 const dialogRef = ref(null)
-let previousFocus = null
-let previousOverflow = ''
+const layer = { dialog: dialogRef, trigger: null }
+const topmost = computed(() => layers.at(-1) === layer)
+const scrollLocked = useBodyScrollLock()
 
 watch(
   () => props.open,
   async (isOpen) => {
     if (typeof document === 'undefined') return
     if (isOpen) {
-      previousFocus = document.activeElement
-      previousOverflow = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
+      layer.trigger = document.activeElement
+      layers.push(layer)
+      scrollLocked.value = true
       await nextTick()
-      initialFocusTarget(dialogRef.value)?.focus?.()
+      if (props.open && topmost.value) initialFocusTarget(dialogRef.value)?.focus()
       return
     }
-    if (!previousFocus) return
     restorePage()
   },
   { immediate: true }
@@ -70,10 +80,30 @@ watch(
 onBeforeUnmount(restorePage)
 
 function restorePage() {
-  if (typeof document === 'undefined') return
-  document.body.style.overflow = previousOverflow
-  if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus()
-  previousFocus = null
+  const index = layers.indexOf(layer)
+  if (index < 0) return
+  const previousFocus = layer.trigger
+  const nextLayer = layers[index + 1]
+  layers.splice(index, 1)
+  layer.trigger = null
+  if (scrollLocked.value) scrollLocked.value = false
+  if (nextLayer) {
+    // A route can remove an underlying dialog before its child closes.
+    if (dialogRef.value?.contains(nextLayer.trigger)) nextLayer.trigger = previousFocus
+    return
+  }
+  const parent = layers.at(-1)
+  if (!parent) {
+    if (previousFocus?.isConnected) previousFocus.focus?.()
+    return
+  }
+  // Wait for Vue to uncover the parent and clear inert before restoring focus.
+  nextTick(() => {
+    if (layers.at(-1) !== parent) return
+    const root = parent.dialog.value
+    const target = root?.contains(previousFocus) ? previousFocus : initialFocusTarget(root)
+    target?.focus?.()
+  })
 }
 
 function deactivate(backdrop) {

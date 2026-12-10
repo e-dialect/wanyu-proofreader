@@ -156,5 +156,5 @@ test('PDF reuse browser fixture opts out of the first-run tour', () => {
 test('AppModal locks scroll on an initially open mount', () => {
   const modal = readFileSync(new URL('../src/components/AppModal.vue', import.meta.url), 'utf8')
   assert.match(modal, /immediate:\s*true/)
-  assert.match(modal, /if \(!previousFocus\) return/)
+  assert.match(modal, /useBodyScrollLock\(\)/)
 })

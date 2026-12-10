@@ -146,8 +146,25 @@ const sources = [
     state = 'normal'
     await page.getByRole('button', { name: '重新加载', exact: true }).first().click()
     await page.getByText('合成来源', { exact: true }).waitFor()
-    delay = 1000
+    delay = 5000
     await go('/sources')
+    if (phase === 'after') {
+      const pending = page.locator('[data-status-state="pending"]')
+      const label = pending.getByText('正在加载来源…', { exact: true })
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 1000 })
+        await label.waitFor()
+        const box = await label.boundingBox()
+        assert.ok(
+          box.width > 1 && box.height >= 12,
+          'The operation is readable beside its skeleton'
+        )
+        assert.ok(
+          (await pending.boundingBox()).height < 120,
+          'Inline status fits the resource section'
+        )
+      }
+    }
     await shot('sources-pending')
     if (phase === 'after') {
       assert.equal((await page.locator('.skeleton-card').count()) > 0, true)
