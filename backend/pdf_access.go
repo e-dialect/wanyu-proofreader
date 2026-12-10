@@ -72,11 +72,24 @@ func (s *importService) resolveTaskPDF(c *core.RequestEvent) (*core.Record, int,
 			return nil, 0, 0, apis.NewForbiddenError("只能查看当前分配给你的任务 PDF。", nil)
 		}
 	}
+	return resolvePageFile(s.app, page)
+}
+
+func taskPhysicalPage(page *core.Record) int {
+	if physical := page.GetInt("pdf_page"); physical > 0 {
+		return physical
+	}
+	return page.GetInt("page_number")
+}
+
+func resolvePageFile(app recordReader, page *core.Record) (*core.Record, int, int, error) {
+	projectID := page.GetString("project")
 	var file *core.Record
+	var err error
 	if id := page.GetString("project_file"); id != "" {
-		file, err = s.app.FindRecordById("project_files", id)
+		file, err = app.FindRecordById("project_files", id)
 	} else {
-		files, lookupErr := s.app.FindRecordsByFilter("project_files", fmt.Sprintf(`project = %q && status = "ready" && is_primary = true`, projectID), "-created", 1, 0)
+		files, lookupErr := app.FindRecordsByFilter("project_files", fmt.Sprintf(`project = %q && status = "ready" && is_primary = true`, projectID), "-created", 1, 0)
 		err = lookupErr
 		if len(files) > 0 {
 			file = files[0]
@@ -85,10 +98,7 @@ func (s *importService) resolveTaskPDF(c *core.RequestEvent) (*core.Record, int,
 	if err != nil || file == nil || file.GetString("project") != projectID || file.GetString("status") != "ready" {
 		return nil, 0, 0, apis.NewNotFoundError("没有可预览的 PDF。", nil)
 	}
-	start := page.GetInt("pdf_page")
-	if start < 1 {
-		start = page.GetInt("page_number")
-	}
+	start := taskPhysicalPage(page)
 	count := file.GetInt("page_count")
 	if start < 1 || start > count {
 		return nil, 0, 0, apis.NewBadRequestError("任务 PDF 页码超出文件范围。", nil)
