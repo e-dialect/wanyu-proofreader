@@ -191,10 +191,10 @@ async function open(item) {
   loadingPreview.value = true
   const request = capture()
   try {
+    if (!item.fileVersion) throw new Error('提交反馈时尚未确认 PDF 版本，可核对说明后标记已处理。')
     const file = await getProjectFile(item.fileId, { signal: request.signal })
     if (
       file.project !== props.projectId ||
-      !item.fileVersion ||
       file.file_hash !== item.fileVersion ||
       file.status !== 'ready' ||
       item.physicalPage > file.page_count

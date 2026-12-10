@@ -139,6 +139,9 @@ func (s *importService) submitSourceFeedback(c *core.RequestEvent) error {
 		if request.PhysicalPage != start || (request.AssetKey != snapshot.PDFKey && request.AssetKey != snapshot.ImageKey) {
 			return apis.NewApiError(http.StatusConflict, "原文已更新，请重新打开本条后反馈。", nil)
 		}
+		if request.SuggestedRect != nil && !contentHashOK(snapshot.FileVersion) {
+			return apis.NewApiError(http.StatusUnprocessableEntity, "历史 PDF 的版本尚未确认。可先发送不附建议框的反馈，或请管理员对该批次运行原文定位，再重新打开本条。", nil)
+		}
 		snapshot.sourceFeedbackForm = request.sourceFeedbackForm
 		raw, err := json.Marshal(snapshot)
 		if err != nil {

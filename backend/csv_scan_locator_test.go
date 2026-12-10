@@ -37,7 +37,7 @@ func TestCSVScanPageSharesRecognitionAndPreservesRows(t *testing.T) {
 	file.Set("project", project)
 	file.Set("status", "ready")
 	file.Set("file", pdf)
-	file.Set("file_hash", digest)
+	// This ready upload predates byte-level file versions.
 	file.Set("page_count", 2)
 	if err := app.Save(file); err != nil {
 		t.Fatal(err)
@@ -116,9 +116,17 @@ func TestCSVScanPageSharesRecognitionAndPreservesRows(t *testing.T) {
 	if r := post(options, ""); r.Code != 401 {
 		t.Fatalf("anonymous: %d", r.Code)
 	}
+	unbound, err := app.FindRecordById("project_files", file.Id)
+	if err != nil || unbound.GetString("file_hash") != "" {
+		t.Fatalf("unauthorized request changed the legacy file version: %v", err)
+	}
 	r := post(options, token)
 	if r.Code != 200 {
 		t.Fatalf("locate %d: %s", r.Code, r.Body)
+	}
+	file, err = app.FindRecordById("project_files", file.Id)
+	if err != nil || file.GetString("file_hash") != digest {
+		t.Fatalf("legacy file was not bound to its stored PDF bytes: %v", err)
 	}
 	var summary csvScanSummary
 	if json.Unmarshal(r.Body.Bytes(), &summary) != nil || summary.Total != 2 || summary.Localized != 2 || summary.PhysicalPage != 1 || summary.NextPage == nil || *summary.NextPage != 2 || calls != 1 {

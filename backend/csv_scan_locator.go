@@ -90,7 +90,6 @@ func (s *importService) locateCSVPage(c *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	binding := newOCRSourceBinding(file)
 	params := dbx.Params{"project": project, "job": options.ImportJobID, "file": options.FileID, "page": options.PhysicalPage}
 	nextMapped := func(after int) (*int, error) {
 		params["after"] = after
@@ -125,6 +124,13 @@ func (s *importService) locateCSVPage(c *core.RequestEvent) error {
 	if len(pages) == 0 || len(pages) > 2000 {
 		return apis.NewBadRequestError("请选择有 1 至 2000 条 CSV 条目的物理页。", nil)
 	}
+	if file.GetString("file_hash") == "" {
+		file, err = s.bindLegacyScanFile(c, project, options, file)
+		if err != nil {
+			return err
+		}
+	}
+	binding := newOCRSourceBinding(file)
 	next, err := nextMapped(options.PhysicalPage)
 	if err != nil {
 		return err
@@ -235,10 +241,50 @@ func validatedScanFile(app core.App, project string, options csvScanRequest) (*c
 		return nil, apis.NewBadRequestError("请选择已完成且与此 PDF 对应的 CSV 批次。", nil)
 	}
 	file, err := app.FindRecordById("project_files", options.FileID)
-	if err != nil || file.GetString("project") != project || file.GetString("status") != "ready" || len(file.GetString("file_hash")) != 64 {
-		return nil, apis.NewBadRequestError("原 PDF 未就绪或缺少文件版本，请核对后重试。", nil)
+	if err != nil || file.GetString("project") != project || file.GetString("status") != "ready" || (file.GetString("file_hash") != "" && !contentHashOK(file.GetString("file_hash"))) {
+		return nil, apis.NewBadRequestError("原 PDF 未就绪或文件版本无效，请核对后重试。", nil)
 	}
 	return file, nil
+}
+
+// Older uploads may have only a PocketBase storage name. Hash them once on an
+// explicit manager request, outside the writer transaction.
+func (s *importService) bindLegacyScanFile(c *core.RequestEvent, project string, options csvScanRequest, file *core.Record) (*core.Record, error) {
+	reader, closeFile, err := s.openRecordFile(file, "file")
+	if err != nil {
+		return nil, apis.NewBadRequestError("无法读取历史 PDF，请核对文件。", err)
+	}
+	digest := sha256.New()
+	size, err := io.Copy(digest, io.LimitReader(reader, maxPDFBytes+1))
+	closeFile()
+	if err != nil || size == 0 || size > maxPDFBytes {
+		return nil, apis.NewBadRequestError("无法校验历史 PDF，请核对文件大小与内容。", err)
+	}
+	hash := hex.EncodeToString(digest.Sum(nil))
+	var bound *core.Record
+	err = s.app.RunInTransaction(func(tx core.App) error {
+		if _, _, err := requireProjectManagerInApp(tx, c, project); err != nil {
+			return err
+		}
+		current, err := validatedScanFile(tx, project, options)
+		if err != nil {
+			return err
+		}
+		existing := current.GetString("file_hash")
+		if current.GetString("file") != file.GetString("file") || current.GetInt("page_count") != file.GetInt("page_count") ||
+			(existing != "" && existing != hash) {
+			return apis.NewApiError(http.StatusConflict, "校验期间原 PDF 已更新，请重新确认。", nil)
+		}
+		if existing == "" {
+			current.Set("file_hash", hash)
+			if err = tx.Save(current); err != nil {
+				return err
+			}
+		}
+		bound = current
+		return nil
+	})
+	return bound, err
 }
 
 func configuredOCRWorker() (*url.URL, string, bool) {
