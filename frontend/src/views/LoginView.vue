@@ -3,8 +3,9 @@
     <div
       v-if="providerState === 'error' || providerState === 'retrying'"
       class="alert alert-error mb-4"
+      :role="providerState === 'error' ? 'alert' : 'status'"
     >
-      <p role="status">
+      <p>
         {{
           providerState === 'error'
             ? '其他登录方式暂时无法加载。你仍可使用万语校坊账号登录。'
