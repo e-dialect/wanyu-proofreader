@@ -63,6 +63,40 @@ function layoutBox(locator) {
       () => document.activeElement?.getAttribute('aria-label') === '第 3 条的更多操作'
     )
     assert.equal(await trigger.evaluate((element) => element === document.activeElement), true)
+    // A project leave guard can open while a drawer is active and unmount the old page.
+    await page.evaluate(() => {
+      document.body.style.overflow = 'scroll'
+    })
+    await trigger.click()
+    await page.getByRole('menuitem', { name: '修正导入文本', exact: true }).click()
+    const parent = page.getByRole('dialog', { name: '修正导入文本' })
+    const openChild = parent.getByRole('button', { name: '打开下一层' })
+    await openChild.click()
+    const child = page.getByRole('dialog', { name: '检查修改' })
+    await child.waitFor()
+    await child.getByRole('button', { name: '移除未打开的弹窗' }).click()
+    assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden')
+    assert.equal(
+      await parent.count(),
+      0,
+      'Only the active dialog is exposed to assistive technology'
+    )
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => document.activeElement?.textContent === '打开下一层')
+    assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden')
+    await openChild.click()
+    await child.getByRole('button', { name: '关闭上一层' }).click()
+    await page.waitForFunction(() => !document.querySelector('#fixture-dialog-title'))
+    assert.equal(await child.evaluate((element) => element.contains(document.activeElement)), true)
+    assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-label') === '第 3 条的更多操作'
+    )
+    assert.equal(await page.evaluate(() => document.body.style.overflow), 'scroll')
+    await page.evaluate(() => {
+      document.body.style.overflow = ''
+    })
     const save = page.getByRole('button', { name: '保存', exact: true })
     const idleSave = await layoutBox(save)
     await save.click()

@@ -376,7 +376,8 @@
       mask-image: linear-gradient(to right, transparent, var(--ink) 46%, transparent);
       mask-size: 30% 100%;
       mask-repeat: no-repeat;
-      animation: workbench-window-light 6s linear infinite;
+      opacity: 0;
+      animation: workbench-window-light 6s linear;
     }
     .workbench-still-life::before {
       /* The upper and lower bevels follow the same diagonal in both photographs. */
@@ -407,7 +408,6 @@
       mask-image: radial-gradient(ellipse closest-side, var(--ink) 13%, transparent 100%);
       mask-size: 37% 140%;
       animation-delay: 180ms;
-      animation-fill-mode: backwards;
     }
   }
 }

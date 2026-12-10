@@ -4,14 +4,12 @@
     class="app-status-panel"
     :data-status-state="state"
     :role="presentation.role"
-    :aria-label="state === 'pending' ? presentation.message : undefined"
   >
     <template v-if="state === 'pending'">
-      <div class="skeleton-card app-status-skeleton" aria-hidden="true">
-        <span class="skeleton-line skeleton-line--short"></span>
-        <span class="skeleton-line app-status-line"></span>
+      <div class="skeleton-card app-status-skeleton">
+        <span>{{ presentation.message }}</span>
+        <span class="skeleton-line skeleton-line--short" aria-hidden="true"></span>
       </div>
-      <span class="sr-only">{{ presentation.message }}</span>
     </template>
     <template v-else>
       <AppIcon
@@ -66,6 +64,7 @@ const presentation = computed(() => statusPresentation(props.state, props.reason
 .app-status-panel__body {
   min-width: 0;
   flex: 1 1 20ch;
+  overflow-wrap: anywhere;
   line-height: 1.7;
 }
 .app-status-panel__body p + p {
@@ -85,10 +84,18 @@ const presentation = computed(() => statusPresentation(props.state, props.reason
   flex-shrink: 0;
   align-self: center;
 }
-.app-status-skeleton {
-  padding: var(--space-4);
+/* This is an inline resource status. Standalone catalog skeletons reserve a whole card. */
+.app-status-skeleton.skeleton-card {
+  display: grid;
+  min-height: auto;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
-.app-status-line {
-  margin-top: var(--space-2);
+.app-status-skeleton .skeleton-line {
+  height: var(--space-1);
+  max-width: 16rem;
 }
 </style>

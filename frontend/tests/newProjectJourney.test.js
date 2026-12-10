@@ -55,7 +55,7 @@ function mount({ create, refresh = async () => ({}), navigate = async () => {}, 
   }
   const state = new Function(
     ...Object.keys(bindings),
-    `${script};return { handleSubmit, form, checkingPermission, loading, error, success, createdProject }`
+    `${script};return { checkPermission, handleSubmit, form, checkingPermission, permissionError, loading, error, success, createdProject }`
   )(...Object.values(bindings))
   state.checkingPermission.value = false
   state.form.value = {
@@ -183,11 +183,48 @@ test('failed navigation retries the already-created project even if its creation
 test('an old account permission-check failure cannot publish into a new account view', async () => {
   const pending = deferred()
   const state = mount({ refresh: () => pending.promise })
-  state.checkingPermission.value = true
   const mounted = state.mounted[0]()
   state.auth.user = { id: 'another-user' }
   pending.reject(Error('old account rejected'))
   await mounted
   assert.equal(state.error.value, '')
+  assert.equal(state.permissionError.value, '')
   assert.equal(state.checkingPermission.value, true)
+})
+
+test('a failed permission check blocks stale creation grants and can be retried in place', async () => {
+  const pending = deferred()
+  let refreshes = 0
+  const state = mount({
+    refresh: () => (++refreshes === 1 ? pending.promise : Promise.resolve({}))
+  })
+  const initial = state.mounted[0]()
+  await state.checkPermission()
+  await state.handleSubmit()
+  assert.equal(refreshes, 1)
+  assert.equal(state.created.length, 0)
+  pending.reject(Error('权限服务暂不可用'))
+  await initial
+  assert.equal(state.checkingPermission.value, false)
+  assert.equal(state.permissionError.value, '权限服务暂不可用')
+  await state.handleSubmit()
+  assert.equal(state.created.length, 0)
+  await state.checkPermission()
+  assert.equal(state.permissionError.value, '')
+  assert.equal(state.form.value.name, '合成项目')
+  await state.handleSubmit()
+  assert.equal(state.created.length, 1)
+})
+
+test('guard-aborted navigation offers reopening without creating the project again', async () => {
+  let attempts = 0
+  const state = mount({
+    navigate: async () => (++attempts === 1 ? new Error('navigation aborted') : undefined)
+  })
+  await state.handleSubmit()
+  assert.match(state.error.value, /重试打开/)
+  await state.handleSubmit()
+  assert.equal(state.created.length, 1)
+  assert.equal(attempts, 2)
+  assert.equal(state.error.value, '')
 })

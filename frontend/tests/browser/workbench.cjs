@@ -129,12 +129,33 @@ async function catalogFits(page) {
     await primaryWorkFits(page)
     const stillLife = page.locator('.workbench-still-life')
     const movingParts = () => stillLife.evaluate((el) => el.getAnimations({ subtree: true }).length)
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    assert.ok(await stillLife.isVisible())
-    assert.ok((await movingParts()) > 0, 'Daylight moves across the glass on the wide workbench')
+    const waitForSweepStyle = (name) =>
+      page.waitForFunction((expected) => {
+        const art = document.querySelector('.workbench-still-life')
+        return getComputedStyle(art, '::before').animationName === expected
+      }, name)
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await waitForSweepStyle('none')
     assert.ok(await stillLife.isVisible())
     assert.equal(await movingParts(), 0, 'Reduced motion keeps the still photograph')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await waitForSweepStyle('workbench-window-light')
+    const passes = await stillLife.evaluate((el) =>
+      el
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.effect.getTiming().iterations)
+    )
+    assert.deepEqual(passes, [1, 1], 'The bevel and refracted light each cross the photograph once')
+    await stillLife.evaluate(async (el) => {
+      await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished))
+    })
+    assert.equal(await movingParts(), 0, 'The still life stops animating after its entrance')
+    for (const layer of ['::before', '::after']) {
+      assert.equal(
+        await stillLife.evaluate((el, layer) => getComputedStyle(el, layer).opacity, layer),
+        '0'
+      )
+    }
     await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' })
     assert.equal(await stillLife.isVisible(), false)
     await page.emulateMedia({ forcedColors: 'none' })

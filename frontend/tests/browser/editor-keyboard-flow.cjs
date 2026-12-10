@@ -71,6 +71,90 @@ async function checkBatchReturn(page, trigger, dialog) {
   assert.deepEqual(attempts, ['queued1', 'queued2', 'queued2'])
 }
 
+async function checkTaskTransitionActions(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const auth = {
+    token: `fixture.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64')}.fixture`,
+    record: { id: 'fixture-user', name: '合成校对员', role: 'user' }
+  }
+  await installReviewRoutes(page)
+  await page.addInitScript((auth) => {
+    localStorage.setItem('pocketbase_auth', JSON.stringify(auth))
+    localStorage.setItem('fangji:onboarding:v1:fixture-user', JSON.stringify({ completed: true }))
+  }, auth)
+  await page.route('**/users/auth-refresh', (route) => route.fulfill({ json: auth }))
+  await page.route('**/tasks/mine', (route) =>
+    route.fulfill({ json: [record('page1'), record('page2')] })
+  )
+  let currentId = 'page1'
+  await page.route('**/pages/*/task', (route) => {
+    currentId = new URL(route.request().url()).pathname.split('/').at(-2)
+    return route.fulfill({ json: record(currentId) })
+  })
+  await page.route('**/projects/project1/claim', (route) =>
+    route.fulfill({
+      json: {
+        ...record(currentId),
+        leaseToken: 'synthetic-fixture-transition-lease-token',
+        leaseExpiresAt: '2099-01-01T00:00:00Z'
+      }
+    })
+  )
+  await page.goto(base + '/tasks/page1/edit')
+  await page.getByRole('button', { name: '下一条', exact: true }).click()
+  await page.waitForURL('**/tasks/page2/edit')
+  const menu = page.locator('.task-actions-menu > summary')
+  const returnButton = page.getByRole('button', { name: '退回', exact: true })
+  const dialog = page.getByRole('dialog')
+  await menu.click()
+  await returnButton.click()
+  await dialog.getByRole('combobox').selectOption('text_mismatch')
+  await dialog.getByRole('textbox').fill('仅适用于第二条的依据')
+  await page.goBack()
+  await page.waitForURL('**/tasks/page1/edit')
+  await page.getByText('当前第 1 条', { exact: true }).waitFor()
+  await dialog.waitFor({ state: 'hidden' })
+  if (!(await returnButton.isVisible())) await menu.click()
+  await returnButton.click()
+  assert.equal(await dialog.getByRole('textbox').inputValue(), '')
+  assert.equal(await dialog.getByRole('combobox').inputValue(), '')
+  assert.equal(await dialog.getByRole('button', { name: '立即退回' }).isDisabled(), true)
+  await dialog.getByRole('button', { name: '取消' }).click()
+
+  const mutations = []
+  page.on('request', (request) => {
+    if (/\/(release|submit|return-to-source)$/.test(request.url())) {
+      mutations.push(new URL(request.url()).pathname)
+    }
+  })
+  let finishRelease
+  const pending = new Promise((resolve) => {
+    finishRelease = resolve
+  })
+  await page.route('**/pages/page1/release', async (route) => {
+    await pending
+    await route.fulfill({ status: 503, json: { message: '合成测试：释放暂不可用' } })
+  })
+  const releaseRequested = page.waitForRequest('**/pages/page1/release')
+  page.once('dialog', (confirmation) => confirmation.accept())
+  await page.getByRole('button', { name: '释放任务', exact: true }).click()
+  await releaseRequested
+  const submit = page.getByRole('button', { name: '检查并提交', exact: true }).first()
+  try {
+    assert.equal(await returnButton.isDisabled(), true)
+    assert.equal(await submit.isDisabled(), true)
+    await page.keyboard.press('ControlOrMeta+Enter')
+    assert.equal(await dialog.count(), 0, 'Release owns the task until its request settles')
+  } finally {
+    finishRelease()
+  }
+  await page.getByRole('alert').filter({ hasText: '合成测试：释放暂不可用' }).first().waitFor()
+  assert.equal(await submit.isEnabled(), true)
+  assert.equal(await returnButton.isEnabled(), true)
+  assert.deepEqual(mutations, ['/api/fangji/pages/page1/release'])
+  await page.close()
+}
+
 async function checkRawLineEndings(browser, admin) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   const raw = '甲\r\n乙\n丙\r丁'
@@ -196,6 +280,8 @@ async function main() {
   })
   const results = []
   try {
+    await checkTaskTransitionActions(browser)
+    results.push({ returnReasonClearsOnHistoryNavigation: true, exclusiveRelease: true })
     await checkRawLineEndings(browser, false)
     await checkRawLineEndings(browser, true)
     results.push({

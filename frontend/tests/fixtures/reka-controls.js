@@ -16,6 +16,8 @@ createApp({
   setup() {
     const value = ref('')
     const dialog = ref(false)
+    const nested = ref(false)
+    const dormantMounted = ref(true)
     const busy = ref(false)
     const labelledBusy = ref(false)
     const labelledButton = ref(null)
@@ -240,7 +242,8 @@ createApp({
           {
             default: () => [
               h('h2', { id: 'fixture-dialog-title' }, '修正导入文本'),
-              h('label', ['修正内容', h('textarea', { 'aria-label': '修正内容' })])
+              h('label', ['修正内容', h('textarea', { 'aria-label': '修正内容' })]),
+              h('button', { onClick: () => (nested.value = true) }, '打开下一层')
             ],
             actions: () =>
               h(
@@ -252,6 +255,18 @@ createApp({
                 },
                 () => '取消'
               )
+          }
+        ),
+        dormantMounted.value && h(AppModal, { open: false, titleId: 'unused-dialog' }),
+        h(
+          AppModal,
+          { open: nested.value, titleId: 'nested-title', onClose: () => (nested.value = false) },
+          {
+            default: () => h('h2', { id: 'nested-title' }, '检查修改'),
+            actions: () => [
+              h('button', { onClick: () => (dormantMounted.value = false) }, '移除未打开的弹窗'),
+              h('button', { onClick: () => (dialog.value = false) }, '关闭上一层')
+            ]
           }
         )
       ])

@@ -1,6 +1,33 @@
 <template>
   <AuthLayout title="登录">
-    <div v-if="providers.length" class="auth-methods" aria-label="登录方式">
+    <div
+      v-if="providerState === 'error' || providerState === 'retrying'"
+      class="alert alert-error mb-4"
+      :role="providerState === 'error' ? 'alert' : 'status'"
+    >
+      <p>
+        {{
+          providerState === 'error'
+            ? '其他登录方式暂时无法加载。你仍可使用万语校坊账号登录。'
+            : '正在加载其他登录方式…'
+        }}
+      </p>
+      <AppButton
+        ref="retryButton"
+        class="mt-2"
+        size="sm"
+        :loading="providerState === 'retrying'"
+        @click="loadProviders"
+        >重新加载登录方式</AppButton
+      >
+    </div>
+    <div
+      v-if="providers.length"
+      ref="methods"
+      class="auth-methods"
+      role="group"
+      aria-label="登录方式"
+    >
       <button
         type="button"
         class="auth-method"
@@ -31,6 +58,7 @@
         :label="selectedProvider ? `${selectedProvider.name}账号` : '昵称或邮箱'"
       >
         <input
+          ref="accountInput"
           id="login-account"
           v-model.trim="email"
           type="text"
@@ -88,7 +116,7 @@
 import AppField from '@/components/AppField.vue'
 import AuthLayout from '@/components/AuthLayout.vue'
 import AppButton from '@/components/AppButton.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listExternalProviders } from '@/services/authService'
 import { useAuthStore } from '@/stores/auth'
@@ -117,6 +145,35 @@ const success = computed(() =>
       : ''
 )
 const providers = ref([])
+const providerState = ref('idle')
+const providerRequest = new AbortController()
+const methods = ref(null)
+const accountInput = ref(null)
+const retryButton = ref(null)
+onBeforeUnmount(() => providerRequest.abort())
+
+async function loadProviders() {
+  if (['loading', 'retrying'].includes(providerState.value)) return
+  const retry = providerState.value === 'error'
+  providerState.value = retry ? 'retrying' : 'loading'
+  try {
+    const list = await listExternalProviders({ signal: providerRequest.signal })
+    if (providerRequest.signal.aborted) return
+    providers.value = list
+    providerState.value = 'ready'
+  } catch {
+    if (providerRequest.signal.aborted) return
+    providerState.value = 'error'
+  }
+  if (retry) {
+    await nextTick()
+    if (!providerRequest.signal.aborted && document.activeElement === document.body) {
+      const target =
+        retryButton.value || methods.value?.querySelector('button') || accountInput.value
+      target?.focus()
+    }
+  }
+}
 const selectedProviderId = ref('')
 const registerLocation = computed(() => authPageLocation('/register', route.query.redirect))
 
@@ -140,12 +197,7 @@ onMounted(async () => {
     await redirectAfterLogin()
     return
   }
-  try {
-    providers.value = await listExternalProviders()
-  } catch {
-    // Local sign-in remains available when provider discovery is unavailable.
-    providers.value = []
-  }
+  await loadProviders()
 })
 
 function selectProvider(providerId) {

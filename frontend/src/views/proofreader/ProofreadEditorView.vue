@@ -46,6 +46,31 @@
         <RouterLink :to="returnTarget" class="btn btn-secondary mt-3">返回任务列表</RouterLink>
       </div>
       <template v-else>
+        <AppStatusPanel
+          v-if="draftSaveFailed && !submittedHere"
+          state="error"
+          title="本机草稿尚未保存"
+          retry-label="重新保存草稿"
+          @retry="retryDraftSave"
+        >
+          <p>修改仍在本页。请检查浏览器存储空间后重试，或先将重要文字复制到其他位置。</p>
+          <AppButton size="sm" variant="ghost" @click="discardDraftAndLeave"
+            >放弃未保存的修改并返回</AppButton
+          >
+        </AppStatusPanel>
+        <AppStatusPanel
+          v-if="!returnModalOpen && (queueNeedsSave || canRetryReturnQueue)"
+          state="error"
+          :title="queueNeedsSave ? '退回队列尚未保存' : '有条目退回失败'"
+          :message="
+            queueNeedsSave
+              ? '本页已记录退回结果。请在刷新或离开前保存本机队列。'
+              : `${returnQueue.length} 条仍在退回队列，可以重试。`
+          "
+          :retry-label="queueNeedsSave ? '重试保存队列' : '重试剩余条目'"
+          :busy="returning || reclaiming"
+          @retry="retryQueueFromEditor"
+        />
         <ProofreadTaskFeedback
           :saved="saved"
           :submitted-here="submittedHere"
@@ -132,9 +157,7 @@
             :mobile="mobile"
             :overview="overview"
             :own-review="ownReview"
-            :restore-disabled="
-              !isFieldChanged(header) || saving || submittedHere || leaseLost || !leaseToken
-            "
+            :restore-disabled="readOnly"
             :read-only="readOnly || (mobile && overview)"
             :input-mode="inputMode"
             @select="selectField(index)"
@@ -181,6 +204,7 @@
             variant="primary"
             :loading="saving || (submittedHere && taskHeaderProps.retryingClaim)"
             :disabled="
+              taskHeaderProps.taskActionBusy ||
               !taskHeaderProps.researchDecided ||
               submittedHere ||
               loadingPage ||
@@ -226,7 +250,14 @@
   />
   <ProofreadReturnDialog
     ref="returnConfirmButton"
-    :save-error="saveError"
+    :queue-unavailable="queueUnavailable"
+    :queue-needs-save="queueNeedsSave"
+    @save-queue="retryQueueSave"
+    :save-error="
+      queueError ||
+      saveError ||
+      (draftSaveFailed && !queueMode ? '本机草稿保存失败，请检查浏览器存储空间后重新退回。' : '')
+    "
     v-model:return-reason="returnReason"
     v-model:return-basis="returnBasis"
     v-model:queue-mode="queueMode"
@@ -299,6 +330,9 @@ const {
   reclaiming,
   leaseStatus,
   staleLocalDrafts,
+  draftSaveFailed,
+  retryDraftSave,
+  discardDraftAndLeave,
   rowHeaders,
   changedFields,
   retryClaimNext,
@@ -352,6 +386,11 @@ const {
   returnQueue,
   returning,
   closeReturnModal,
+  queueError,
+  queueUnavailable,
+  queueNeedsSave,
+  canRetryReturnQueue,
+  retryQueueSave,
   persistQueueMode,
   batchReturn,
   confirmReturn,
@@ -401,6 +440,14 @@ watch(
 watch(findingsExpanded, (expanded) => {
   if (expanded) researchTelemetry.value?.expandFindings()
 })
+
+async function retryQueueFromEditor() {
+  if (queueNeedsSave.value) await retryQueueSave()
+  else await batchReturn()
+  if (!queueNeedsSave.value && !canRetryReturnQueue.value) {
+    fields.value?.querySelector('.proofread-field--active')?.focus({ preventScroll: true })
+  }
+}
 
 async function advanceField() {
   const pageId = page.value?.id

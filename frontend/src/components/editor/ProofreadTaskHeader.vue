@@ -43,7 +43,7 @@
         :disabled="
           !researchDecided ||
           submittedHere ||
-          saving ||
+          taskActionBusy ||
           loadingPage ||
           !hasPage ||
           leaseLost ||
@@ -53,7 +53,7 @@
       >
         {{ submitLabel }}
       </AppButton>
-      <details class="task-actions-menu">
+      <details ref="taskMenu" class="task-actions-menu">
         <summary>更多操作</summary>
         <div class="editor-toolbar task-secondary-actions">
           <div v-if="mobile" class="task-inline-navigation" aria-label="校对任务导航">
@@ -92,7 +92,7 @@
           <button
             v-if="hasPage && !leaseLost && !ownReview"
             class="btn btn-quiet btn-sm"
-            :disabled="saving || releasing || !leaseToken"
+            :disabled="taskActionBusy || !leaseToken"
             @click="emit('release')"
           >
             {{ releasing ? '释放中…' : '释放任务' }}
@@ -100,7 +100,7 @@
           <button
             v-if="hasPage && !submittedHere && !leaseLost && !ownReview"
             class="btn btn-quiet btn-sm"
-            :disabled="saving || !leaseToken"
+            :disabled="taskActionBusy || !leaseToken"
             @click="emit('return')"
           >
             退回
@@ -150,6 +150,7 @@ import { computed, inject, ref, watch } from 'vue'
 import AppButton from '@/components/AppButton.vue'
 import AppModal from '@/components/AppModal.vue'
 const feedbackOpen = ref(false)
+const taskMenu = ref(null)
 const returnTarget = inject('workReturnTarget', '/tasks')
 const props = defineProps({
   projectName: String,
@@ -172,6 +173,7 @@ const props = defineProps({
   hasPage: Boolean,
   leaseLost: Boolean,
   saving: Boolean,
+  taskActionBusy: Boolean,
   releasing: Boolean,
   leaseToken: String,
   loadingPage: Boolean,
@@ -184,11 +186,18 @@ watch(
     feedbackOpen.value = false
   }
 )
+watch(
+  () => props.leaseLost,
+  (lost) => {
+    if (lost && taskMenu.value) taskMenu.value.open = false
+  }
+)
 const shortcutHints = computed(() => {
   const hints = []
   if (!props.ownReview && props.hasPage && !props.loadingPage && !props.submittedHere) {
     hints.push('⌘/Ctrl+S 本机草稿')
-    if (!props.saving && !props.leaseLost && props.leaseToken) hints.push('⌘/Ctrl+Enter 检查并提交')
+    if (!props.taskActionBusy && !props.leaseLost && props.leaseToken)
+      hints.push('⌘/Ctrl+Enter 检查并提交')
   }
   if (props.canSwitchPrev) hints.push('Alt+← 上一条')
   if (props.canSwitchNext) hints.push('Alt+→ 下一条')

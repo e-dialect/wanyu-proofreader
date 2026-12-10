@@ -6,6 +6,66 @@ const { chromium } = require('playwright')
 const baseUrl = process.env.REVIEW_BASE_URL || 'http://localhost:5173'
 const output = path.resolve(__dirname, '../../../output/playwright/discovery')
 
+async function checkPagination(browser) {
+  const page = await browser.newPage({ viewport: { width: 320, height: 844 } })
+  await page.goto(`${baseUrl}/tests/fixtures/discovery.html`)
+  const refresh = page.getByRole('button', { name: '刷新', exact: true })
+  const list = page.getByRole('region', { name: '项目列表' })
+  await list.waitFor()
+  await page.evaluate(() => {
+    for (let number = 3; number <= 49; number++) {
+      window.discoveryFixture.projects.push({
+        id: `page-project-${number}`,
+        name: `目录项目 ${number}`,
+        access_mode: 'public',
+        description: number === 49 ? '唯一的分页样本' : '',
+        capabilities: {}
+      })
+    }
+  })
+  await refresh.click()
+  const pager = page.getByRole('navigation', { name: '项目目录分页' })
+  const next = pager.getByRole('button', { name: '下一页' })
+  await pager.waitFor()
+  const password = page.getByRole('form', { name: '口令体验项目' }).getByLabel('项目口令')
+  await password.fill('保留这个口令')
+  assert.equal(await list.getByRole('form').count(), 24)
+  await next.press('Enter')
+  await list.getByRole('heading', { name: '目录项目 25', exact: true }).waitFor()
+  assert.equal(await list.evaluate((el) => el === document.activeElement), true)
+  await pager.getByRole('button', { name: '上一页' }).press('Enter')
+  assert.equal(await password.inputValue(), '保留这个口令')
+  await next.click()
+  const search = page.getByRole('searchbox', { name: '搜索项目名称或简介' })
+  await search.fill('唯一的分页样本')
+  const last = list.getByRole('form', { name: '目录项目 49' })
+  await last.waitFor()
+  assert.equal(await list.getByRole('form').count(), 1)
+  assert.equal(await pager.count(), 0)
+  await page.getByRole('button', { name: '清除搜索' }).click()
+  assert.equal(await password.inputValue(), '保留这个口令')
+  await next.click()
+  await page.getByRole('link', { name: '我的项目', exact: true }).click()
+  await page.getByRole('link', { name: '可加入', exact: true }).click()
+  await password.waitFor()
+  const jump = pager.getByRole('textbox')
+  await jump.fill('3')
+  await jump.press('Enter')
+  await last.getByRole('button', { name: '加入项目' }).click()
+  await page.getByText('已加入 目录项目 49', { exact: true }).waitFor()
+  await list.getByRole('heading', { name: '目录项目 25', exact: true }).waitFor()
+  assert.match(await pager.innerText(), /第 2 \/ 2 页/)
+  await page.evaluate(() => {
+    window.discoveryFixture.projects.splice(12)
+  })
+  await refresh.click()
+  await pager.waitFor({ state: 'detached' })
+  assert.equal(await list.getByRole('form').count(), 12)
+  assert.equal(await password.inputValue(), '保留这个口令')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  await page.close()
+}
+
 async function main() {
   await mkdir(output, { recursive: true })
   const browser = await chromium.launch({
@@ -13,6 +73,7 @@ async function main() {
     channel: process.env.BROWSER_CHANNEL || 'chrome'
   })
   try {
+    await checkPagination(browser)
     for (const mobile of [false, true]) {
       const page = await browser.newPage({
         viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
@@ -48,6 +109,22 @@ async function main() {
         fullPage: true
       })
 
+      const search = page.getByRole('searchbox', { name: '搜索项目名称或简介' })
+      await password.fill('input-to-preserve')
+      await search.fill('公开')
+      await passwordProject.waitFor({ state: 'detached' })
+      await publicProject.waitFor()
+      await page.getByRole('status').filter({ hasText: '找到 1 个项目' }).waitFor()
+      await search.fill('虚构')
+      await passwordProject.waitFor()
+      await publicProject.waitFor()
+      await search.fill('无匹配项目')
+      await page.getByText('没有匹配的项目。请更换关键词或清除搜索。').waitFor()
+      assert.equal(await page.getByRole('form').count(), 0)
+      await page.getByRole('button', { name: '清除搜索' }).press('Enter')
+      assert.equal(await search.evaluate((element) => element === document.activeElement), true)
+      assert.equal(await password.inputValue(), 'input-to-preserve')
+
       await password.fill('wrong-passphrase')
       await password.press('Enter')
       await password.press('Enter')
@@ -55,6 +132,10 @@ async function main() {
       assert.equal(await publicProject.getByRole('button', { name: '加入项目' }).isDisabled(), true)
       await passwordProject.getByRole('alert').waitFor()
       assert.match(await passwordProject.getByRole('alert').innerText(), /项目口令不正确/)
+      assert.equal(
+        await password.getAttribute('aria-describedby'),
+        await passwordProject.getByRole('alert').getAttribute('id')
+      )
       assert.equal(await password.inputValue(), 'wrong-passphrase', 'Failure cleared the input')
       assert.equal(
         await passwordProject.getByRole('button', { name: '加入项目', exact: true }).isEnabled(),
@@ -101,6 +182,7 @@ async function main() {
         .getByRole('alert')
         .getByText('项目目录刷新失败，请重试。', { exact: true })
         .waitFor()
+      await page.getByText('项目目录未更新，当前显示上次结果。', { exact: true }).waitFor()
       assert.equal(await start.getAttribute('href'), '/tasks?project=public-project&view=available')
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

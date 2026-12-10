@@ -1,0 +1,264 @@
+{
+  "coldLoad": {
+    "browser": "155.0.8059.40",
+    "repetitions": 3,
+    "results": [
+      {
+        "stage": "after",
+        "route": "/learn/first-project",
+        "width": 390,
+        "sameOriginRequests": 14,
+        "encodedBodyBytes": 191609
+      },
+      {
+        "stage": "before",
+        "route": "/learn/first-project",
+        "width": 390,
+        "sameOriginRequests": 14,
+        "encodedBodyBytes": 188337
+      },
+      {
+        "stage": "after",
+        "route": "/learn/first-project",
+        "width": 1440,
+        "sameOriginRequests": 14,
+        "encodedBodyBytes": 191609
+      },
+      {
+        "stage": "before",
+        "route": "/learn/first-project",
+        "width": 1440,
+        "sameOriginRequests": 14,
+        "encodedBodyBytes": 188337
+      },
+      {
+        "stage": "after",
+        "route": "/login",
+        "width": 390,
+        "sameOriginRequests": 15,
+        "encodedBodyBytes": 245752
+      },
+      {
+        "stage": "before",
+        "route": "/login",
+        "width": 390,
+        "sameOriginRequests": 15,
+        "encodedBodyBytes": 242076
+      },
+      {
+        "stage": "after",
+        "route": "/login",
+        "width": 1440,
+        "sameOriginRequests": 15,
+        "encodedBodyBytes": 410030
+      },
+      {
+        "stage": "before",
+        "route": "/login",
+        "width": 1440,
+        "sameOriginRequests": 15,
+        "encodedBodyBytes": 406354
+      }
+    ]
+  },
+  "largeDirectory": {
+    "beforePagination": {
+      "browser": "155.0.8059.40",
+      "data": {
+        "count": 1000,
+        "nameCodePoints": 470,
+        "descriptionCodePoints": 1922
+      },
+      "runs": [
+        {
+          "width": 1280,
+          "filterMilliseconds": [
+            39.3,
+            65.4,
+            47,
+            73,
+            85.2
+          ],
+          "clearMilliseconds": [
+            881.9,
+            767.4,
+            1314.4,
+            1465.7,
+            1822.6
+          ],
+          "layouts": [
+            {
+              "root": "15px",
+              "title": "16.5px",
+              "scrollWidth": 1280,
+              "viewport": 1280,
+              "rootWidth": 1280,
+              "cardWidth": 492,
+              "invalid": []
+            },
+            {
+              "root": "15px",
+              "title": "16.5px",
+              "scrollWidth": 1280,
+              "viewport": 1280,
+              "rootWidth": 1280,
+              "cardWidth": 492,
+              "invalid": []
+            }
+          ],
+          "emptyScrollWidth": 1280,
+          "requests": 1,
+          "errors": []
+        },
+        {
+          "width": 320,
+          "filterMilliseconds": [
+            47.5,
+            187.2,
+            60.6,
+            64.8,
+            79.4
+          ],
+          "clearMilliseconds": [
+            1916.8,
+            2374.3,
+            982.2,
+            1106.5,
+            1392
+          ],
+          "layouts": [
+            {
+              "root": "15px",
+              "title": "16.5px",
+              "scrollWidth": 320,
+              "viewport": 320,
+              "rootWidth": 320,
+              "cardWidth": 288,
+              "invalid": []
+            },
+            {
+              "root": "30px",
+              "title": "33px",
+              "scrollWidth": 320,
+              "viewport": 320,
+              "rootWidth": 320,
+              "cardWidth": 288,
+              "invalid": []
+            },
+            {
+              "root": "30px",
+              "title": "33px",
+              "scrollWidth": 320,
+              "viewport": 320,
+              "rootWidth": 320,
+              "cardWidth": 288,
+              "invalid": []
+            }
+          ],
+          "emptyScrollWidth": 320,
+          "requests": 1,
+          "errors": []
+        }
+      ]
+    },
+    "afterPagination": {
+      "browser": "155.0.8059.40",
+      "data": {
+        "count": 1000,
+        "nameCodePoints": 470,
+        "descriptionCodePoints": 1922
+      },
+      "runs": [
+        {
+          "width": 1280,
+          "filterMilliseconds": [
+            6.5,
+            6,
+            5.2,
+            5.8,
+            4.2
+          ],
+          "clearMilliseconds": [
+            21.9,
+            16.2,
+            15.7,
+            16.3,
+            18.9
+          ],
+          "layouts": [
+            {
+              "root": "15px",
+              "title": "16.5px",
+              "scrollWidth": 1280,
+              "viewport": 1280,
+              "rootWidth": 1280,
+              "cardWidth": 492,
+              "invalid": []
+            },
+            {
+              "root": "15px",
+              "title": "16.5px",
+              "scrollWidth": 1280,
+              "viewport": 1280,
+              "rootWidth": 1280,
+              "cardWidth": 492,
+              "invalid": []
+            }
+          ],
+          "emptyScrollWidth": 1280,
+          "requests": 1,
+          "errors": []
+        },
+        {
+          "width": 320,
+          "filterMilliseconds": [
+            7.4,
+            6,
+            4.3,
+            4.2,
+            4.3
+          ],
+          "clearMilliseconds": [
+            18.6,
+            18,
+            20.3,
+            22.8,
+            15.3
+          ],
+          "layouts": [
+            {
+              "root": "15px",
+              "title": "16.5px",
+              "scrollWidth": 320,
+              "viewport": 320,
+              "rootWidth": 320,
+              "cardWidth": 288,
+              "invalid": []
+            },
+            {
+              "root": "30px",
+              "title": "33px",
+              "scrollWidth": 320,
+              "viewport": 320,
+              "rootWidth": 320,
+              "cardWidth": 288,
+              "invalid": []
+            },
+            {
+              "root": "30px",
+              "title": "33px",
+              "scrollWidth": 320,
+              "viewport": 320,
+              "rootWidth": 320,
+              "cardWidth": 288,
+              "invalid": []
+            }
+          ],
+          "emptyScrollWidth": 320,
+          "requests": 1,
+          "errors": []
+        }
+      ]
+    }
+  }
+}

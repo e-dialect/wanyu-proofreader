@@ -1,5 +1,5 @@
 import { measureBusiness } from '../../lib/businessMetrics.js'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useFieldNavigation } from '@/composables/useFieldNavigation'
 import { useStructuredRow } from '@/composables/useStructuredRow'
@@ -43,6 +43,7 @@ import { useProofreadSubmission } from './useProofreadSubmission.js'
 
 export function useProofreadEditor() {
   let caseVersion = 0
+  let discardingForExit = false
   const captureCase = () => ({ version: caseVersion, id: page.value?.id })
   const isCurrentCase = (snapshot) =>
     snapshot.version === caseVersion && snapshot.id === page.value?.id
@@ -133,9 +134,16 @@ export function useProofreadEditor() {
 
   const currentUserId = computed(() => getCurrentUserId() || '')
   const editorUserId = currentUserId.value
+  const taskActionBusy = computed(
+    () => saving.value || releasing.value || reclaiming.value || returning.value
+  )
   const readOnly = computed(
     () =>
-      ownReview.value || saving.value || submittedHere.value || leaseLost.value || !leaseToken.value
+      ownReview.value ||
+      taskActionBusy.value ||
+      submittedHere.value ||
+      leaseLost.value ||
+      !leaseToken.value
   )
   const projectName = computed(() => page.value?.expand?.project?.name || '当前项目')
   const noNextTask = ref(false)
@@ -171,7 +179,7 @@ export function useProofreadEditor() {
   const canSwitchPrev = computed(
     () =>
       canNavigatePrev.value &&
-      !saving.value &&
+      !taskActionBusy.value &&
       !loadingPage.value &&
       !reviewingSubmission.value &&
       !submittedHere.value
@@ -179,7 +187,7 @@ export function useProofreadEditor() {
   const canSwitchNext = computed(
     () =>
       canNavigateNext.value &&
-      !saving.value &&
+      !taskActionBusy.value &&
       !loadingPage.value &&
       !reviewingSubmission.value &&
       !submittedHere.value
@@ -265,6 +273,7 @@ export function useProofreadEditor() {
     leaseLost: leaseLost.value,
     saving: saving.value,
     releasing: releasing.value,
+    taskActionBusy: taskActionBusy.value,
     leaseToken: leaseToken.value,
     loadingPage: loadingPage.value,
     activeField: activeField.value,
@@ -379,6 +388,8 @@ export function useProofreadEditor() {
   const {
     scheduleDraftSave,
     flushDraft,
+    flushDraftForDeparture,
+    draftSaveFailed,
     restoreDraft,
     receiveVerificationContext,
     clearDraftTimer
@@ -401,7 +412,7 @@ export function useProofreadEditor() {
   })
   useDraftExitRegistration({
     userId: editorUserId,
-    flush: () => flushDraft({ preserveExisting: true }),
+    flush: flushDraftForDeparture,
     captureReturn() {
       const field = activeField.value || currentField.value || rowHeaders.value[0]
       const target = textareaRefs.get(field)
@@ -440,6 +451,7 @@ export function useProofreadEditor() {
     releaseCurrentTask,
     reclaimTask
   } = useProofreadLease({
+    taskActionBusy,
     page,
     currentUserId,
     leaseToken,
@@ -452,7 +464,7 @@ export function useProofreadEditor() {
     releasing,
     leaseNavigationAllowed,
     verificationPanel,
-    flushDraft,
+    flushDraftForDeparture,
     glyphQueueFor,
     router,
     captureCase,
@@ -463,12 +475,19 @@ export function useProofreadEditor() {
   const {
     openReturnModal,
     closeReturnModal,
+    resetReturnDialog,
+    retryQueueSave,
+    canRetryReturnQueue,
+    queueNeedsSave,
+    queueError,
+    queueUnavailable,
     persistQueueMode,
     confirmReturn,
     batchReturn,
     returnConfirmButton
   } = useProofreadReturn({
-    ownReview,
+    readOnly,
+    taskActionBusy,
     page,
     currentUserId,
     returnReason,
@@ -477,6 +496,8 @@ export function useProofreadEditor() {
     returnQueue,
     returnModalOpen,
     returning,
+    flushDraftForDeparture,
+    markLeaseLost,
     saveError,
     saveClaimedLease,
     glyphQueueFor,
@@ -508,11 +529,7 @@ export function useProofreadEditor() {
     saveError,
     markChanged,
     scheduleDraftSave,
-    ownReview,
-    saving,
-    submittedHere,
-    leaseLost,
-    leaseToken,
+    readOnly,
     mobile,
     overview,
     currentField,
@@ -535,6 +552,7 @@ export function useProofreadEditor() {
     editedRow
   })
   const { submitProofread, retryClaimNext } = useProofreadSubmission({
+    taskActionBusy,
     ownReview,
     saving,
     page,
@@ -582,7 +600,7 @@ export function useProofreadEditor() {
 
   onBeforeRouteLeave(() => {
     if (getCurrentUserId() !== editorUserId) return true
-    if (leaseNavigationAllowed.value) return true
+    if (discardingForExit || leaseNavigationAllowed.value) return true
     if (!confirmDiscardChanges()) return false
   })
 
@@ -606,7 +624,7 @@ export function useProofreadEditor() {
   onBeforeUnmount(() => {
     caseVersion += 1
     invalidateFindings()
-    flushDraft({ preserveExisting: true })
+    if (!discardingForExit) flushDraftForDeparture()
     clearDraftTimer()
     stopLeaseRenewal()
     window.removeEventListener('beforeunload', handleBeforeUnload)
@@ -628,7 +646,7 @@ export function useProofreadEditor() {
     releasing.value = false
     reclaiming.value = false
     renewingLease.value = false
-    returning.value = false
+    resetReturnDialog()
     sourceChecked.value = false
     verificationContext.value = null
     restoredLocalDraft.value = null
@@ -636,6 +654,7 @@ export function useProofreadEditor() {
     rawFindings.value = []
     researchSession.value = null
     draftReady.value = false
+    draftSaveFailed.value = false
     loadingPage.value = true
     page.value = null
     resetNeighbors()
@@ -753,7 +772,7 @@ export function useProofreadEditor() {
   }
 
   async function openSubmitReview() {
-    if (ownReview.value) return
+    if (readOnly.value) return
     if (mobile.value && !overview.value) {
       overview.value = true
       return
@@ -775,20 +794,30 @@ export function useProofreadEditor() {
   function confirmDiscardChanges() {
     if (saving.value || releasing.value || reclaiming.value || returning.value) return false
     if (ownReview.value) return true
-    if (
-      hasUnsavedChanges.value &&
-      !window.confirm('当前校对内容尚未提交，确定要离开吗？本地草稿会保留。')
+    // A reused editor replaces its row as soon as navigation is accepted.
+    if (!flushDraftForDeparture().ok) return false
+    return (
+      !hasUnsavedChanges.value ||
+      window.confirm('本机已保存当前草稿。校对内容尚未提交，确定离开吗？')
     )
-      return false
-    // Route updates reuse this component; flush before loadPage cancels the
-    // debounce timer and replaces the old page/row refs.
-    flushDraft()
-    return true
+  }
+
+  async function discardDraftAndLeave() {
+    if (!draftSaveFailed.value || discardingForExit || taskActionBusy.value) return
+    if (!window.confirm('放弃本次尚未保存的修改并返回任务列表？此前已保存的草稿将保留。')) return
+    discardingForExit = true
+    clearDraftTimer()
+    try {
+      if (await router.push(unref(workReturnTarget))) discardingForExit = false
+    } catch (error) {
+      discardingForExit = false
+      saveError.value = getPbMessage(error, '暂时无法返回任务列表，请重试。')
+    }
   }
 
   function handleBeforeUnload(event) {
-    flushDraft()
-    if (!hasUnsavedChanges.value && !findingsDirty.value) return
+    const draft = flushDraftForDeparture()
+    if (draft.ok && !hasUnsavedChanges.value && !findingsDirty.value) return
     event.preventDefault()
     event.returnValue = ''
   }
@@ -894,6 +923,14 @@ export function useProofreadEditor() {
     draftStatus,
     leaseStatus,
     staleLocalDrafts,
+    draftSaveFailed,
+    discardDraftAndLeave,
+    retryDraftSave() {
+      if (!flushDraft().ok) return
+      nextTick(() =>
+        textareaRefs.get(activeField.value || currentField.value)?.focus({ preventScroll: true })
+      )
+    },
     rowHeaders,
     changedFields,
     retryClaimNext,
@@ -947,6 +984,11 @@ export function useProofreadEditor() {
     returnQueue,
     returning,
     closeReturnModal,
+    queueError,
+    queueUnavailable,
+    queueNeedsSave,
+    canRetryReturnQueue,
+    retryQueueSave,
     persistQueueMode,
     batchReturn,
     confirmReturn,
