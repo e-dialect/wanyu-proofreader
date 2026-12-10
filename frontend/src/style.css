@@ -1138,7 +1138,7 @@ tr:hover td {
   height: 100%;
   background: linear-gradient(90deg, var(--primary-dark), var(--primary));
   border-radius: var(--radius-pill);
-  transition: width var(--motion-shared) var(--ease-travel);
+  transition: transform var(--motion-shared) var(--ease-travel);
 }
 
 /* Utilities */
@@ -1740,8 +1740,11 @@ tr:hover td {
   height: 14px;
   border-radius: var(--radius-pill);
   background: linear-gradient(90deg, var(--gray-100), var(--gray-200), var(--gray-100));
-  background-size: 200% 100%;
-  animation: skeleton-pulse 1.65s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-line {
+    animation: skeleton-pulse 1.65s ease-in-out infinite alternate;
+  }
 }
 .skeleton-line--short {
   width: 36%;
@@ -2050,7 +2053,7 @@ tr:hover td {
 
 @keyframes skeleton-pulse {
   to {
-    background-position: -200% 0;
+    opacity: 0.5;
   }
 }
 

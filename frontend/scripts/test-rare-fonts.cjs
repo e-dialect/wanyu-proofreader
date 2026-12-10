@@ -89,14 +89,7 @@ const assert = require('node:assert/strict')
   // Test the real Vue notice using Vite's modules and failed network requests.
   const blocked = await browser.newPage()
   await blocked.route('**/fonts/rare-han/*.woff2', (r) => r.abort())
-  await blocked.goto(`${origin}/login`)
-  await blocked.evaluate(async () => {
-    const { createApp } = await import('/node_modules/.vite/deps/vue.js')
-    const { default: Notice } = await import('/src/components/editor/RareCharacterNotice.vue')
-    const el = document.createElement('div')
-    document.body.appendChild(el)
-    createApp(Notice, { texts: ['𢶀'] }).mount(el)
-  })
+  await blocked.goto(`${origin}/tests/fixtures/field-value.html?notice`)
   await blocked.locator('[data-font-state="error"]').waitFor()
   assert.match(await blocked.locator('[data-font-state="error"]').innerText(), /U\+22D80/)
   await blocked.screenshot({

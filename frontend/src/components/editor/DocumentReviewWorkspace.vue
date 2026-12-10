@@ -283,6 +283,7 @@
       @pointermove="resize"
       @pointerup="stopResize"
       @pointercancel="stopResize"
+      @lostpointercapture="stopResize"
       @keydown="resizeWithKeyboard"
     >
       <span></span>
@@ -495,21 +496,38 @@ watch(
   },
   { immediate: true }
 )
-watch([sourceWidth, keyboardOpen], () => {
+watch([sourceWidth, keyboardOpen, resizing], () => {
   if (!resizing.value) savePreference()
 })
+let dragPointer = null
+let dragX = null
+let dragFrame = 0
 function startResize(event) {
+  if (dragPointer !== null || event.button !== 0) return
+  dragPointer = event.pointerId
   resizing.value = true
   event.currentTarget.setPointerCapture(event.pointerId)
 }
-function resize(event) {
-  if (!resizing.value) return
+function applyResize() {
+  dragFrame = 0
+  if (dragX === null) return
   const bounds = workspace.value.getBoundingClientRect()
-  sourceWidth.value = clampSourceWidth(((event.clientX - bounds.left) / bounds.width) * 100)
+  if (bounds.width > 0)
+    sourceWidth.value = clampSourceWidth(((dragX - bounds.left) / bounds.width) * 100)
+  dragX = null
 }
-function stopResize() {
+function resize(event) {
+  if (event.pointerId !== dragPointer) return
+  dragX = event.clientX
+  if (!dragFrame) dragFrame = requestAnimationFrame(applyResize)
+}
+function stopResize(event) {
+  if (event.pointerId !== dragPointer) return
+  cancelAnimationFrame(dragFrame)
+  if (event.type === 'pointerup' && dragX !== null) dragX = event.clientX
+  applyResize()
+  dragPointer = null
   resizing.value = false
-  savePreference()
 }
 function resizeWithKeyboard(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -526,17 +544,27 @@ function onOutsidePointer(event) {
   if (compact.value && !pinned.value && !event.target.closest('.keyboard-panel'))
     keyboardOpen.value = false
 }
+let viewportFrame = 0
+function scheduleViewportUpdate() {
+  if (viewportFrame) return
+  viewportFrame = requestAnimationFrame(() => {
+    viewportFrame = 0
+    updateViewport()
+  })
+}
 onMounted(() => {
   keyboardHintDismissed.value = isKeyboardHintDismissed(window.localStorage)
   updateViewport()
-  window.addEventListener('resize', updateViewport)
-  window.visualViewport?.addEventListener('resize', updateViewport)
-  window.visualViewport?.addEventListener('scroll', updateViewport)
+  window.addEventListener('resize', scheduleViewportUpdate)
+  window.visualViewport?.addEventListener('resize', scheduleViewportUpdate)
+  window.visualViewport?.addEventListener('scroll', scheduleViewportUpdate)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateViewport)
-  window.visualViewport?.removeEventListener('resize', updateViewport)
-  window.visualViewport?.removeEventListener('scroll', updateViewport)
+  cancelAnimationFrame(viewportFrame)
+  cancelAnimationFrame(dragFrame)
+  window.removeEventListener('resize', scheduleViewportUpdate)
+  window.visualViewport?.removeEventListener('resize', scheduleViewportUpdate)
+  window.visualViewport?.removeEventListener('scroll', scheduleViewportUpdate)
 })
 const pdfPageInput = ref(1)
 const pageRef = toRef(props, 'page')

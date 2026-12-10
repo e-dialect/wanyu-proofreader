@@ -147,39 +147,28 @@ test('equivalent glyph sets retain pending/ready/error state without rechecking,
 
 test('compacted font ranges classify every code point exactly as the shipped coverage', async () => {
   const { readFile } = await import('node:fs/promises')
-  const coverage = JSON.parse(
-    await readFile(new URL('../src/lib/fontCoverage.json', import.meta.url), 'utf8')
-  )
+  const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'))
+  const manifest = await read('../public/fonts/rare-han/manifest.json')
+  const phonetic = await read('../public/fonts/phonetic/manifest.json')
+  const symbols = await read('../public/fonts/phonetic/symbols-manifest.json')
+  const coverage = await read('../src/lib/fontCoverage.json')
+  assert.deepEqual(coverage.phoneticCodepoints, [...phonetic.codepoints, ...symbols.codepoints])
   const han = new Set()
-  for (const range of coverage.rareHanRanges) {
+  for (const range of manifest.subsets.flatMap((subset) => subset.unicodeRange.split(','))) {
     const [start, end = start] = range
       .replace(/^U\+/, '')
       .split('-')
       .map((cp) => parseInt(cp, 16))
     for (let cp = start; cp <= end; cp++) han.add(cp)
   }
-  const phonetic = new Set(coverage.phoneticCodepoints)
+  const phoneticPoints = new Set([...phonetic.codepoints, ...symbols.codepoints])
   for (let cp = 0; cp <= 0x10ffff; cp++) {
     const expected = han.has(cp)
       ? 'Fangji Rare Han'
-      : cp > 0x7f && phonetic.has(cp)
+      : cp > 0x7f && phoneticPoints.has(cp)
         ? 'Fangji Phonetic'
         : ''
     assert.equal(fontFamilyForCharacter(String.fromCodePoint(cp)), expected, `U+${cp.toString(16)}`)
   }
   assert.equal(fontFamilyForCharacter(''), '')
-})
-
-test('runtime font coverage exactly matches the shipped manifests', async () => {
-  const { readFile } = await import('node:fs/promises')
-  const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'))
-  const coverage = await read('../src/lib/fontCoverage.json')
-  const phonetic = await read('../public/fonts/phonetic/manifest.json')
-  const symbols = await read('../public/fonts/phonetic/symbols-manifest.json')
-  const han = await read('../public/fonts/rare-han/manifest.json')
-  assert.deepEqual(coverage.phoneticCodepoints, [...phonetic.codepoints, ...symbols.codepoints])
-  assert.deepEqual(
-    coverage.rareHanRanges,
-    han.subsets.flatMap((subset) => subset.unicodeRange.split(',').map((range) => range.trim()))
-  )
 })

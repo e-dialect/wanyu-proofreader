@@ -47,6 +47,6 @@ export function matchingKeyboardKeys(sections, query) {
 }
 
 export function recentKeyboardValues(values, inserted, allowedValues, limit = 12) {
-  const allowed = new Set(allowedValues)
+  const allowed = allowedValues instanceof Map ? allowedValues : new Set(allowedValues)
   return [...new Set([inserted, ...values])].filter((value) => allowed.has(value)).slice(0, limit)
 }

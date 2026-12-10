@@ -5,7 +5,8 @@
 </template>
 <script setup>
 import AppDisclosure from '@/components/AppDisclosure.vue'
-import KeyboardGuideEntries from './KeyboardGuideEntries.vue'
+import { defineAsyncComponent } from 'vue'
+const KeyboardGuideEntries = defineAsyncComponent(() => import('./KeyboardGuideEntries.vue'))
 defineProps({ sections: { type: Array, default: () => [] } })
 </script>
 <style scoped>

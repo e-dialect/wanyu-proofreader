@@ -4,6 +4,7 @@
   <script type="module">
     import { createApp, h } from 'vue'
     import AppFieldValue from '../../src/components/AppFieldValue.vue'
+    import RareCharacterNotice from '../../src/components/editor/RareCharacterNotice.vue'
     import '../../src/style.css'
     const value = '𢶀ɡ⁵á\n  乙'
     const segments = [
@@ -11,12 +12,15 @@
       { text: 'ɡ⁵á', hit: true },
       { text: '\n  乙', hit: false }
     ]
-    createApp({
-      render: () =>
-        h('main', { style: { padding: '32px' } }, [
-          h('h1', 'Synthetic field rendering'),
-          h(AppFieldValue, { id: 'font-value', as: 'p', value, segments, lang: 'und-fonipa' })
-        ])
-    }).mount('#app')
+    if (location.search === '?notice') {
+      createApp(RareCharacterNotice, { texts: ['𢶀'] }).mount('#app')
+    } else
+      createApp({
+        render: () =>
+          h('main', { style: { padding: '32px' } }, [
+            h('h1', 'Synthetic field rendering'),
+            h(AppFieldValue, { id: 'font-value', as: 'p', value, segments, lang: 'und-fonipa' })
+          ])
+      }).mount('#app')
   </script>
 </html>

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="selectedKeyboard" class="ipa-keyboard">
+  <div v-if="selectedKeyboard && trayVisited" class="ipa-keyboard">
     <div class="keyboard-search-row" :class="{ 'is-searching': search.trim() }">
       <label class="keyboard-search"
         ><span class="sr-only">搜索字符、名称或码位</span
@@ -73,17 +73,16 @@
       </div>
     </section>
     <section
-      v-for="section in sections"
-      :key="section.id"
-      :id="`${keyboardUid}-${section.id}`"
-      v-show="!search.trim() && activeSection === section.id"
-      :aria-label="section.label"
+      v-else-if="currentSection"
+      :key="currentSection.id"
+      :id="`${keyboardUid}-${currentSection.id}`"
+      :aria-label="currentSection.label"
       class="ipa-section"
     >
       <div class="ipa-keys">
         <button
-          v-for="(key, index) in section.keys"
-          :key="`${section.id}-${index}-${key.value}`"
+          v-for="(key, index) in currentSection.keys"
+          :key="`${currentSection.id}-${index}-${key.value}`"
           type="button"
           class="ipa-key"
           :title="key.hint || `插入 ${key.value}`"
@@ -107,7 +106,8 @@
             {{ keyboard.name }}
           </option>
         </select></label
-      ><span v-else class="keyboard-name">{{ selectedKeyboard.name }} · {{ keyCount }} 个字符</span
+      ><span v-else class="keyboard-name"
+        >{{ selectedKeyboard.name }} · {{ allKeys.size }} 个字符</span
       ><button
         v-if="activeSection === '__recent' && recentKeys.length"
         type="button"
@@ -121,21 +121,24 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { currentUserId } from '@/services/authService'
 import { getProjectKeyboards } from '@/services/keyboardsService'
-import {
-  chooseProjectKeyboard,
-  countKeyboardValues,
-  keyboardPreferenceKey
-} from '@/lib/keyboardSelection'
+import { chooseProjectKeyboard, keyboardPreferenceKey } from '@/lib/keyboardSelection'
 import KeyboardGuide from './KeyboardGuide.vue'
 import { matchingKeyboardKeys, recentKeyboardValues } from '@/lib/editorExperience'
 
 const props = defineProps({ projectId: { type: String, default: '' }, open: Boolean })
 const emit = defineEmits(['insert', 'availability'])
 
-const keyboards = ref([])
+const trayVisited = ref(props.open)
+watch(
+  () => props.open,
+  (open) => {
+    if (open) trayVisited.value = true
+  }
+)
+const keyboards = shallowRef([])
 const projectDefaultId = ref('')
 const selectedKeyboardId = ref('')
 let loadGeneration = 0
@@ -176,7 +179,7 @@ function persistRecent() {
 }
 function insert(value) {
   emit('insert', value)
-  recentValues.value = recentKeyboardValues(recentValues.value, value, [...allKeys.value.keys()])
+  recentValues.value = recentKeyboardValues(recentValues.value, value, allKeys.value)
   persistRecent()
 }
 function clearRecent() {
@@ -203,16 +206,20 @@ watch(
   },
   { immediate: true }
 )
-const keyCount = computed(() => countKeyboardValues(sections.value))
+const currentSection = computed(() =>
+  sections.value.find((section) => section.id === activeSection.value)
+)
 watch(
   [recentKey, allKeys],
   ([key]) => {
     search.value = ''
     try {
       const stored = JSON.parse(localStorage.getItem(key) || '[]')
-      recentValues.value = recentKeyboardValues(Array.isArray(stored) ? stored : [], '', [
-        ...allKeys.value.keys()
-      ])
+      recentValues.value = recentKeyboardValues(
+        Array.isArray(stored) ? stored : [],
+        '',
+        allKeys.value
+      )
     } catch {
       recentValues.value = []
     }

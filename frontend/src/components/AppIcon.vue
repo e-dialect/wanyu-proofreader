@@ -22,8 +22,7 @@
     <path :d="paths[name] || paths.project" />
   </svg>
 </template>
-<script setup>
-defineProps({ name: { type: String, default: 'project' } })
+<script>
 // Each tint sits behind its outline so the same glyph also works in monochrome.
 const washes = {
   source: 'M12 6Q8 3 3 4v14q5-1 9 2Z',
@@ -84,6 +83,10 @@ const paths = {
     'M20.2 5.8a5.2 5.2 0 0 0-7.4 0L12 6.6l-.8-.8a5.2 5.2 0 1 0-7.4 7.4L12 21l8.2-7.8a5.2 5.2 0 0 0 0-7.4Z',
   check: 'm5 12 4 4L19 6'
 }
+</script>
+
+<script setup>
+defineProps({ name: { type: String, default: 'project' } })
 </script>
 
 <style scoped>

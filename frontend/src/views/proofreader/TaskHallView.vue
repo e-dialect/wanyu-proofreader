@@ -236,7 +236,10 @@
             aria-valuemin="0"
             aria-valuemax="100"
           >
-            <div class="progress-bar" :style="{ width: progressPct(queue) + '%' }"></div>
+            <div
+              class="progress-bar"
+              :style="{ transform: `translateX(${progressPct(queue) - 100}%)` }"
+            ></div>
           </div>
 
           <dl class="queue-metrics">
@@ -355,9 +358,8 @@
 
 <script setup>
 import { vSharedElement } from '@/lib/sharedMotion'
-import ProjectKeyboardPreview from '@/components/editor/ProjectKeyboardPreview.vue'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
-import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useAsyncResource } from '@/composables/useAsyncResource'
 import { useQueueReturnPosition } from '@/composables/useQueueReturnPosition'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'
@@ -385,6 +387,10 @@ import {
   canUsePracticeProject
 } from '@/lib/practiceContext'
 import { getProject } from '@/services/projectsService'
+
+const ProjectKeyboardPreview = defineAsyncComponent(
+  () => import('@/components/editor/ProjectKeyboardPreview.vue')
+)
 
 const router = useRouter()
 const route = useRoute()

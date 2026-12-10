@@ -71,7 +71,10 @@
         <dd v-if="hasResult && overallSummary.total > 0">
           {{ overallSummary.completionPct }}<span>%</span>
           <div class="progress" aria-hidden="true">
-            <div class="progress-bar" :style="{ width: overallSummary.completionPct + '%' }"></div>
+            <div
+              class="progress-bar"
+              :style="{ transform: `translateX(${overallSummary.completionPct - 100}%)` }"
+            ></div>
           </div>
         </dd>
         <dd v-else>—</dd>
@@ -218,7 +221,7 @@
               >
                 <div
                   class="progress-bar"
-                  :style="{ width: item.summary.completionPct + '%' }"
+                  :style="{ transform: `translateX(${item.summary.completionPct - 100}%)` }"
                 ></div>
               </div>
             </template>

@@ -332,7 +332,8 @@
 .workbench-start:not(.workbench-start--quiet) {
   border-inline-start: 3px solid var(--secondary);
 }
-.workbench-still-life {
+.workbench-still-life,
+.workbench-glass-reflection {
   display: none;
 }
 @media (min-width: 900px) and (forced-colors: none) {
@@ -363,70 +364,38 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .workbench-still-life::before,
-    .workbench-still-life::after {
-      content: '';
+    .workbench-glass-reflection {
+      display: block;
       position: absolute;
-      /* Match the 3:1 photograph's cover crop at every card height. */
+      /* Align the stationary bevel with the cover crop of the 3:1 photograph. */
       width: max(100cqw, 300cqh);
       aspect-ratio: 3;
       left: 60%;
       top: 50%;
       translate: -60% -50%;
-      mask-image: linear-gradient(to right, transparent, var(--ink) 46%, transparent);
-      mask-size: 30% 100%;
-      mask-repeat: no-repeat;
-      animation: workbench-window-light 6s linear infinite;
-    }
-    .workbench-still-life::before {
-      /* The upper and lower bevels follow the same diagonal in both photographs. */
       clip-path: polygon(34.5% 27%, 87% 0, 100% 0, 100% 32%, 40% 66%, 35% 58%);
-      background:
-        linear-gradient(
-          169deg,
-          transparent 29%,
-          var(--glass-edge) 30%,
-          transparent 32% 52%,
-          var(--glass-edge) 54%,
-          var(--document-paper) 55%,
-          transparent 56%
-        ),
-        var(--still-life-photo) center / cover;
-      filter: brightness(1.4) saturate(1.24);
     }
-    .workbench-still-life::after {
-      background: linear-gradient(
-        169deg,
-        transparent 56%,
-        var(--primary-glow) 58%,
-        color-mix(in srgb, var(--secondary) 55%, transparent) 60%,
-        color-mix(in srgb, var(--primary) 25%, var(--document-paper)) 62%,
-        var(--primary-glow) 66%,
-        transparent 70%
-      );
-      mask-image: radial-gradient(ellipse closest-side, var(--ink) 13%, transparent 100%);
-      mask-size: 37% 140%;
-      animation-delay: 180ms;
-      animation-fill-mode: backwards;
+    .workbench-glass-reflection::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 35%;
+      background: linear-gradient(108deg, transparent 15%, var(--glass-edge), transparent 85%);
+      opacity: 0;
+      animation: workbench-window-light 2.4s var(--ease-out);
     }
   }
 }
 @keyframes workbench-window-light {
-  0% {
-    mask-position: 27% center;
+  from {
+    transform: translateX(35%);
     opacity: 0;
   }
-  16% {
-    mask-position: 41% center;
-    opacity: 1;
+  35% {
+    opacity: 0.85;
   }
-  70% {
-    mask-position: 102% center;
-    opacity: 1;
-  }
-  93%,
-  100% {
-    mask-position: 126% center;
+  to {
+    transform: translateX(300%);
     opacity: 0;
   }
 }

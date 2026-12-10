@@ -466,12 +466,12 @@ export function useProjectEntries(projectId, project, refreshLedger) {
     }
   }
 
-  function canMoveUp(id) {
-    return Number(pages.value.find((row) => row.id === id)?.page_number) > 1
+  function canMoveUp(page) {
+    return Number(page.page_number) > 1
   }
 
-  function canMoveDown(id) {
-    return Number(pages.value.find((row) => row.id === id)?.page_number) < pageStats.value.total
+  function canMoveDown(page) {
+    return Number(page.page_number) < pageStats.value.total
   }
 
   async function movePendingRow(id, direction) {

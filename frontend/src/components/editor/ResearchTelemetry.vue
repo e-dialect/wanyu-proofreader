@@ -151,6 +151,7 @@ function activity() {
   scheduleRender()
 }
 function scheduleRender() {
+  if (!current || props.submitted) return
   clearTimeout(timer)
   timer = setTimeout(rendered, 120)
 }
