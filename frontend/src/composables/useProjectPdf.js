@@ -18,6 +18,7 @@ export function useProjectPdf(page) {
   const pdfUrl = ref(null)
   const pdfViewerKey = ref('')
   const pdfAssetKey = ref('')
+  const feedbackBasis = ref('')
   const cache = createPdfPreviewCache()
   const imageCache = createPageImageCache()
   const pageImage = ref(null)
@@ -58,6 +59,7 @@ export function useProjectPdf(page) {
     displayedImagePage = 0
     displayedEntryId = ''
     entryRegion.value = assetRegion.value = null
+    feedbackBasis.value = ''
     pageImage.value = null
     pdfUrl.value = null
   }
@@ -150,6 +152,7 @@ export function useProjectPdf(page) {
           displayedEntryId = pageId
           entryRegion.value = shown === descriptor.start ? region : descriptorRegion
           assetRegion.value = region
+          feedbackBasis.value = shown === descriptor.start ? result.feedbackBasis || '' : ''
           imageMode.value = true
           pageImage.value = entry
           pdfUrl.value = entry.url
@@ -177,7 +180,8 @@ export function useProjectPdf(page) {
           start: Number(response.headers.get('X-PDF-Start-Page')),
           end: Number(response.headers.get('X-PDF-End-Page')),
           total: Number(response.headers.get('X-PDF-Total-Pages')),
-          sourceRegion: parseSourceRegion(response.headers.get('X-PDF-Source-Region'))
+          sourceRegion: parseSourceRegion(response.headers.get('X-PDF-Source-Region')),
+          feedbackBasis: response.headers.get('X-PDF-Feedback-Basis')
         })
         entry = cache.put(userId, descriptor, blob)
       }
@@ -194,6 +198,7 @@ export function useProjectPdf(page) {
       applyDescriptor(descriptor, targetPage)
       displayedEntryId = pageId
       entryRegion.value = assetRegion.value = region
+      feedbackBasis.value = descriptor.feedbackBasis || ''
       imageCache.clear()
       pageImage.value = null
       pdfUrl.value = entry.url
@@ -297,9 +302,11 @@ export function useProjectPdf(page) {
             ? matchingSourceRegion(result.sourceRegion, pageId, imageNumber, entry.assetId)
             : null
         entryRegion.value = imageNumber === descriptor.start ? assetRegion.value : region
+        feedbackBasis.value = imageNumber === descriptor.start ? result.feedbackBasis || '' : ''
       } else {
         if (!cache.get(currentUser, descriptor)) return
         entryRegion.value = assetRegion.value = region
+        feedbackBasis.value = descriptor.feedbackBasis || ''
       }
       if (entry.expires !== expires) armExpiry(entry)
     } catch (error) {
@@ -326,20 +333,22 @@ export function useProjectPdf(page) {
     pdfLoading.value = true
     displayedImagePage = 0
     assetRegion.value = null
+    feedbackBasis.value = ''
     // The workspace masks the old image while authorizing the requested page.
     // Keep the viewer mounted so its fullscreen element and reading controls survive.
     const options = previewRequestOptions()
     try {
-      const { image: entry, sourceRegion } = await imageCache.load(
-        taskPreviewBase(),
-        number,
-        options
-      )
+      const {
+        image: entry,
+        sourceRegion,
+        feedbackBasis: imageFeedbackBasis
+      } = await imageCache.load(taskPreviewBase(), number, options)
       if (!isCurrent()) return
       displayedImagePage = number
       if (number === firstPage.value) {
         const region = matchingSourceRegion(sourceRegion, pageId, number, entry.assetId)
         entryRegion.value = assetRegion.value = region
+        feedbackBasis.value = imageFeedbackBasis || ''
       }
       pageImage.value = entry
       pdfUrl.value = entry.url
@@ -375,6 +384,7 @@ export function useProjectPdf(page) {
     pdfUrl,
     pdfViewerKey,
     pdfAssetKey,
+    feedbackBasis,
     localPdfPage,
     totalPdfPages,
     pageImage,

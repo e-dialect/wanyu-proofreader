@@ -126,12 +126,13 @@ func (s *importService) ownCurrentProofread(page *core.Record, userID string) bo
 }
 
 type pdfPreviewDescriptor struct {
-	SourceRegion *sourceRegion `json:"sourceRegion"`
-	Key          string        `json:"key"`
-	Start        int           `json:"start"`
-	End          int           `json:"end"`
-	Total        int           `json:"total"`
-	ExpiresAt    time.Time     `json:"expiresAt"`
+	SourceRegion  *sourceRegion `json:"sourceRegion"`
+	FeedbackBasis string        `json:"feedbackBasis,omitempty"`
+	Key           string        `json:"key"`
+	Start         int           `json:"start"`
+	End           int           `json:"end"`
+	Total         int           `json:"total"`
+	ExpiresAt     time.Time     `json:"expiresAt"`
 }
 
 func pdfPreviewExpiry(now time.Time) time.Time {
@@ -150,7 +151,7 @@ func (s *importService) taskPDFDescriptor(c *core.RequestEvent) error {
 	}
 	c.Response.Header().Set("Cache-Control", "private, no-store")
 	descriptor := describePDF(file, start, end, time.Now())
-	descriptor.SourceRegion = s.taskSourceRegion(c, file, start, descriptor.Key)
+	descriptor.SourceRegion, descriptor.FeedbackBasis = s.taskSourcePosition(c, file, start, descriptor.Key, descriptor.Key)
 	return c.JSON(http.StatusOK, descriptor)
 }
 func (s *importService) taskPDF(c *core.RequestEvent) error {
@@ -160,7 +161,7 @@ func (s *importService) taskPDF(c *core.RequestEvent) error {
 	}
 	started := time.Now()
 	descriptor := describePDF(file, start, end, started)
-	descriptor.SourceRegion = s.taskSourceRegion(c, file, start, descriptor.Key)
+	descriptor.SourceRegion, descriptor.FeedbackBasis = s.taskSourcePosition(c, file, start, descriptor.Key, descriptor.Key)
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
 	output, err := s.cachedTaskPDFContext(ctx, file, descriptor)
@@ -172,7 +173,8 @@ func (s *importService) taskPDF(c *core.RequestEvent) error {
 	c.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	c.Response.Header().Set("Content-Disposition", `inline; filename="task-preview.pdf"`)
 	// Metadata is also available across separately hosted frontend/backend deployments.
-	c.Response.Header().Set("Access-Control-Expose-Headers", "X-PDF-Start-Page, X-PDF-End-Page, X-PDF-Total-Pages, X-PDF-Preview-Key, X-PDF-Expires-At, X-PDF-Source-Region")
+	c.Response.Header().Set("Access-Control-Expose-Headers", "X-PDF-Start-Page, X-PDF-End-Page, X-PDF-Total-Pages, X-PDF-Preview-Key, X-PDF-Expires-At, X-PDF-Source-Region, X-PDF-Feedback-Basis")
+	c.Response.Header().Set("X-PDF-Feedback-Basis", descriptor.FeedbackBasis)
 	regionJSON, _ := json.Marshal(descriptor.SourceRegion)
 	c.Response.Header().Set("X-PDF-Source-Region", string(regionJSON))
 	c.Response.Header().Set("X-PDF-Start-Page", fmt.Sprint(start))

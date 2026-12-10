@@ -219,6 +219,7 @@ async function configurePageImages(page, { candidates } = {}) {
         start: 5,
         end: 6,
         total: 10,
+        feedbackBasis: 'fixture-basis',
         sourceRegion: { ...region, assetKey: 'fixture-pdf' }
       }
     })
@@ -235,6 +236,7 @@ async function configurePageImages(page, { candidates } = {}) {
         expiresAt,
         width: 480,
         height: 640,
+        feedbackBasis: isEntryPage ? 'fixture-basis' : undefined,
         sourceRegion: isEntryPage ? { ...region, assetKey: assetId } : null
       }
     })
@@ -853,6 +855,7 @@ async function main() {
         assert.equal(fixture.requests.length, 1)
         const sent = fixture.requests[0]
         assert.equal(sent.assetKey, 'fixture-image-5')
+        assert.equal(sent.feedbackBasis, 'fixture-basis')
         assert.equal(sent.physicalPage, 5)
         assert.equal(sent.kind, 'incomplete')
         assert.equal(sent.leaseToken, 'synthetic-fixture-lease-token-32-chars')

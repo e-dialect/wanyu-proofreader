@@ -62,6 +62,7 @@ const props = defineProps({
   editing: { type: Boolean, default: false },
   entryId: { type: String, required: true },
   assetKey: { type: String, required: true },
+  feedbackBasis: { type: String, required: true },
   physicalPage: { type: Number, required: true },
   leaseToken: { type: String, required: true },
   currentRect: { type: Object, default: null },
@@ -76,12 +77,16 @@ const attach = ref(false)
 const saving = ref(false)
 const error = ref('')
 let currentRectSnapshot = null
+let feedbackBasisSnapshot = ''
 let resumingRepair = false
 let controller
 
 function open() {
   attach.value = Boolean(props.suggestion)
-  if (!resumingRepair) currentRectSnapshot = props.currentRect
+  if (!resumingRepair) {
+    currentRectSnapshot = props.currentRect
+    feedbackBasisSnapshot = props.feedbackBasis
+  }
   resumingRepair = false
   error.value = ''
   opened.value = true
@@ -102,6 +107,7 @@ async function submit() {
       props.entryId,
       {
         assetKey: props.assetKey,
+        feedbackBasis: feedbackBasisSnapshot,
         physicalPage: props.physicalPage,
         kind: kind.value,
         leaseToken: props.leaseToken,

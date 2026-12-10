@@ -74,8 +74,7 @@ func currentFeedbackSnapshot(page, file *core.Record, start, end int) feedbackSn
 	if region != nil {
 		value.SharedRect = region.Rect
 	}
-	encoded, _ := json.Marshal(region)
-	value.Basis = pdfCacheKey(pdfKey, string(encoded), page.GetString("ocr_row_json"))
+	value.Basis = sourceFeedbackBasis(page, pdfKey, region)
 	return value
 }
 
@@ -104,9 +103,10 @@ func requireFeedbackLease(tx core.App, c *core.RequestEvent, page *core.Record, 
 func (s *importService) submitSourceFeedback(c *core.RequestEvent) error {
 	var request struct {
 		sourceFeedbackForm
-		LeaseToken   string `json:"leaseToken"`
-		AssetKey     string `json:"assetKey"`
-		PhysicalPage int    `json:"physicalPage"`
+		LeaseToken    string `json:"leaseToken"`
+		AssetKey      string `json:"assetKey"`
+		FeedbackBasis string `json:"feedbackBasis"`
+		PhysicalPage  int    `json:"physicalPage"`
 	}
 	if err := c.BindBody(&request); err != nil {
 		return apis.NewBadRequestError("无法读取定位反馈。", err)
@@ -136,8 +136,9 @@ func (s *importService) submitSourceFeedback(c *core.RequestEvent) error {
 			return err
 		}
 		snapshot := currentFeedbackSnapshot(page, file, start, end)
-		if request.PhysicalPage != start || (request.AssetKey != snapshot.PDFKey && request.AssetKey != snapshot.ImageKey) {
-			return apis.NewApiError(http.StatusConflict, "原文已更新，请重新打开本条后反馈。", nil)
+		if request.PhysicalPage != start || request.FeedbackBasis != snapshot.Basis ||
+			(request.AssetKey != snapshot.PDFKey && request.AssetKey != snapshot.ImageKey) {
+			return apis.NewApiError(http.StatusConflict, "原文或共享定位已更新，请重新打开本条后反馈。", nil)
 		}
 		if request.SuggestedRect != nil && !contentHashOK(snapshot.FileVersion) {
 			return apis.NewApiError(http.StatusUnprocessableEntity, "历史 PDF 的版本尚未确认。可先发送不附建议框的反馈，或请管理员对该批次运行原文定位，再重新打开本条。", nil)

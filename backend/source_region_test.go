@@ -45,27 +45,30 @@ func TestSourceRegionBindingRequiresExactEntryFileAndEvidence(t *testing.T) {
 	event := &core.RequestEvent{Request: request}
 	service := newImportService(app.(*pocketbase.PocketBase))
 	defer service.imageCancel()
-	got := service.taskSourceRegion(event, file, 1, "actual-preview-key")
+	got, basis := service.taskSourcePosition(event, file, 1, "actual-preview-key", "pdf-key")
 	if got == nil || got.EntryID != page.Id || got.AssetKey != "actual-preview-key" || got.PhysicalPage != 1 {
 		t.Fatalf("trusted entry lost: %+v", got)
 	}
-	if service.taskSourceRegion(event, file, 2, "next-page") != nil {
+	if _, pdfBasis := service.taskSourcePosition(event, file, 1, "pdf-key", "pdf-key"); basis == "" || basis != pdfBasis {
+		t.Fatal("PDF and image must carry the same feedback basis")
+	}
+	if region, nextBasis := service.taskSourcePosition(event, file, 2, "next-page", "pdf-key"); region != nil || nextBasis != "" {
 		t.Fatal("region leaked to neighboring physical page")
 	}
 	file.Set("file_hash", strings.Repeat("b", 64))
-	if service.taskSourceRegion(event, file, 1, "new-file-key") != nil {
+	if region, staleBasis := service.taskSourcePosition(event, file, 1, "new-file-key", "pdf-key"); region != nil || staleBasis == "" || staleBasis == basis {
 		t.Fatal("stale source binding accepted")
 	}
 	file.Set("file_hash", strings.Repeat("a", 64))
 	page.Set("ocr_cells_json", strings.Replace(string(cells), "literal", "edited", 1))
 	save()
-	if service.taskSourceRegion(event, file, 1, "key") != nil {
+	if region, staleBasis := service.taskSourcePosition(event, file, 1, "key", "pdf-key"); region != nil || staleBasis == "" || staleBasis == basis {
 		t.Fatal("changed evidence retained trusted region")
 	}
 	page.Set("ocr_cells_json", string(cells))
 	page.Set("ocr_source_binding_json", "")
 	save()
-	if service.taskSourceRegion(event, file, 1, "key") != nil {
+	if region, staleBasis := service.taskSourcePosition(event, file, 1, "key", "pdf-key"); region != nil || staleBasis == "" || staleBasis == basis {
 		t.Fatal("legacy boxes were treated as trustworthy")
 	}
 }

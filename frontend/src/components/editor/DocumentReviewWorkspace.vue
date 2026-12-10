@@ -164,6 +164,7 @@
               :entry-id="page.id"
               :physical-page="currentPdfPage"
               :asset-key="displayedAssetKey"
+              :feedback-basis="(localSelection && selected?.feedbackBasis) || feedbackBasis"
               :lease-token="positionLease"
               :current-rect="visibleSourceRegion?.rect"
               :suggestion="localSelection?.rect"
@@ -532,6 +533,7 @@ const {
   pdfUrl,
   pdfViewerKey,
   pdfAssetKey,
+  feedbackBasis,
   pageImage,
   entryRegion,
   assetRegion,
@@ -577,11 +579,13 @@ const canCorrect = computed(() =>
     pdfUrl.value &&
     !pdfError.value &&
     onEntryPage.value &&
-    displayedAssetKey.value
+    displayedAssetKey.value &&
+    feedbackBasis.value
   )
 )
 const selected = ref(null)
 const repairMode = ref('')
+const repairBasis = ref('')
 const workingRect = ref(null)
 const positionNotice = ref('')
 const localSelection = computed(() =>
@@ -629,6 +633,7 @@ function beginRepair() {
   if (!canCorrect.value) return
   sourcePanel.value?.focus({ preventScroll: true })
   workingRect.value = localSelection.value?.rect || assetRegion.value?.rect || null
+  repairBasis.value = (localSelection.value && selected.value?.feedbackBasis) || feedbackBasis.value
   repairMode.value = workingRect.value ? 'adjust' : 'draw'
   positionNotice.value = ''
 }
@@ -644,6 +649,7 @@ function updateRepair(rect) {
 }
 function cancelRepair() {
   repairMode.value = ''
+  repairBasis.value = ''
   workingRect.value = null
 }
 function selectRect(rect) {
@@ -654,6 +660,7 @@ function selectRect(rect) {
     entryId: props.page.id,
     physicalPage: currentPdfPage.value,
     assetKey: displayedAssetKey.value,
+    feedbackBasis: repairBasis.value || feedbackBasis.value,
     rect: suggestion
   }
   const focusInSource = sourcePanel.value?.contains(document.activeElement)
@@ -668,6 +675,8 @@ function selectRect(rect) {
     })
 }
 function recheckSource(message) {
+  selected.value = null
+  cancelRepair()
   positionNotice.value = message
   return resolveProjectPdf()
 }

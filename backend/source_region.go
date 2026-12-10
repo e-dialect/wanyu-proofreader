@@ -59,14 +59,26 @@ func sourceBindingMatches(binding ocrSourceBinding, file *core.Record) bool {
 	return binding.Version == sourceBindingVersion && binding.FileID == file.Id && binding.SourceKey == pdfSourceKey(file) && len(binding.SHA256) == 64 && binding.SHA256 == file.GetString("file_hash")
 }
 
-// Only called after resolveTaskPDF. The rect is for this entry's own physical
-// page, not its permitted neighboring page, and never inferred for old imports.
-func (s *importService) taskSourceRegion(c *core.RequestEvent, file *core.Record, physicalPage int, assetKey string) *sourceRegion {
+// Only called after resolveTaskPDF. Use the same entry snapshot for the displayed
+// region and feedback precondition, and don't attach either to a neighboring page.
+func (s *importService) taskSourcePosition(c *core.RequestEvent, file *core.Record, physicalPage int, assetKey, pdfKey string) (*sourceRegion, string) {
 	page, err := s.app.FindRecordById("pages", c.Request.PathValue("pageId"))
-	if err != nil {
-		return nil
+	if err != nil || page.GetString("project") != file.GetString("project") || (page.GetString("project_file") != "" && page.GetString("project_file") != file.Id) || taskPhysicalPage(page) != physicalPage {
+		return nil, ""
 	}
-	return entrySourceRegion(page, file, physicalPage, assetKey)
+	region := entrySourceRegion(page, file, physicalPage, assetKey)
+	return region, sourceFeedbackBasis(page, pdfKey, region)
+}
+
+func sourceFeedbackBasis(page *core.Record, pdfKey string, region *sourceRegion) string {
+	if region != nil {
+		// Image and PDF views authorize the same shared position.
+		canonical := *region
+		canonical.AssetKey = pdfKey
+		region = &canonical
+	}
+	encoded, _ := json.Marshal(region)
+	return pdfCacheKey(pdfKey, string(encoded), page.GetString("ocr_row_json"))
 }
 
 func entrySourceRegion(page, file *core.Record, physicalPage int, assetKey string) *sourceRegion {
