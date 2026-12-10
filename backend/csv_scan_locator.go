@@ -51,7 +51,7 @@ func (s *csvScanSummary) count(saved scanSourceRegions) {
 func csvScanBatchKey(options csvScanRequest, file *core.Record, pages []*core.Record) string {
 	h := sha256.New()
 	encoder := json.NewEncoder(h)
-	_ = encoder.Encode([]string{ocrengine.ScanLocatorEngine, "csv-scan-match-v3", pdfSourceKey(file)})
+	_ = encoder.Encode([]string{ocrengine.ScanLocatorEngine, "csv-scan-match-v4", pdfSourceKey(file)})
 	_ = encoder.Encode(options)
 	for _, page := range pages {
 		_ = encoder.Encode([]string{page.Id, page.GetString("ocr_row_json"), page.GetString("row_headers_json")})

@@ -184,6 +184,18 @@ func scanCandidateAt(entry scanEntry, start int, lines []scanLine, anchors []boo
 	if !marked {
 		text = strings.TrimPrefix(text, entry.head)
 	}
+	// Bound horizontal fragments as well as wrapped lines. Tesseract can
+	// return an unmarked continuation from the next column on the same baseline.
+	columnRight := 1.0
+	for j, anchor := range anchors {
+		x := lines[j].rect.X
+		if anchor && x > line.rect.X+max(.20, line.rect.Width*.65) {
+			columnRight = min(columnRight, x)
+		}
+	}
+	inColumn := func(rect ocrengine.SourceRect) bool {
+		return rect.X >= line.rect.X-.08 && rect.X+rect.Width <= columnRight+.005
+	}
 	box, reliable := line.rect, line.reliable
 	used := map[int]bool{start: true}
 	last := start
@@ -193,6 +205,9 @@ func scanCandidateAt(entry scanEntry, start int, lines []scanLine, anchors []boo
 			break
 		}
 		part := lines[next]
+		if !inColumn(part.rect) {
+			break
+		}
 		if !entry.hasReading(part.text) && !strings.HasPrefix(entry.definition, part.text) && !entry.matchesGloss(text+part.text) {
 			break
 		}
@@ -207,13 +222,6 @@ func scanCandidateAt(entry scanEntry, start int, lines []scanLine, anchors []boo
 	// more lines can contain readings and dialect labels before the gloss.
 	// Explore those lines tentatively, within the same column. Only the
 	// certified reading+gloss path below may set a shared default.
-	columnRight := 1.0
-	for j, anchor := range anchors {
-		x := lines[j].rect.X
-		if anchor && x > line.rect.X+max(.20, line.rect.Width*.65) {
-			columnRight = min(columnRight, x)
-		}
-	}
 	continued := ""
 	for i, n := last, 0; n < 24; n++ {
 		prefix, exact := strings.CutSuffix(text, entry.definition)
@@ -255,7 +263,7 @@ func scanCandidateAt(entry scanEntry, start int, lines []scanLine, anchors []boo
 			break
 		}
 		part := lines[i]
-		if part.rect.X < line.rect.X-.08 || part.rect.X+part.rect.Width > columnRight+.005 {
+		if !inColumn(part.rect) {
 			break
 		}
 		continued += part.text

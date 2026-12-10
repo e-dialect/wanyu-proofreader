@@ -60,6 +60,24 @@ func TestScanPrintedHeadWithReading(t *testing.T) {
 		t.Fatalf("same row's separated fields and continuation: %+v", m)
 	}
 }
+func TestScanSameBaselineDoesNotCrossColumn(t *testing.T) {
+	entries := []scanEntry{{"食", "吃饭", "si", ""}, {"衣", "穿戴", "", ""}}
+	rows := []ocrengine.Row{
+		sampleScanRow("[食]si", .30, .20, .15, .035),
+		sampleScanRow("吃饭", .55, .20, .12, .035), // Right-column continuation, not a headword anchor.
+		sampleScanRow("[衣]穿戴", .55, .30, .21, .035),
+	}
+	m := matchScanEntries(entries, rows, true)[0]
+	if m.rect != nil || len(m.candidates) != 1 || m.candidates[0].X+m.candidates[0].Width >= .55 {
+		t.Fatalf("right-column text must not enter the candidate or enable a shared default: %+v", m)
+	}
+	rows = append(rows, sampleScanRow("吃饭", .33, .25, .10, .035))
+	m = matchScanEntries(entries, rows, true)[0]
+	if m.rect == nil || m.rect.X+m.rect.Width >= .55 || m.rect.Y+m.rect.Height < .285 {
+		t.Fatalf("the same-column continuation should still yield a complete local crop: %+v", m)
+	}
+}
+
 func TestScanReadingContinuationIsCandidateOnly(t *testing.T) {
 	entries := []scanEntry{{"食", "供人食用的食物", "siʔ", ""}, {"水", "可饮用液体", "sui", ""}}
 	rows := []ocrengine.Row{sampleScanRow("[食] si", .1, .12, .35, .025), sampleScanRow("[ʔ]（莆）供人食用的", .1, .16, .35, .025), sampleScanRow("食物", .12, .20, .20, .025), sampleScanRow("[水] 水的释义", .1, .25, .35, .025), sampleScanRow("[水]右栏", .53, .16, .36, .025)}
