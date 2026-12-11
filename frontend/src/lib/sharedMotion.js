@@ -19,8 +19,9 @@ export function visibleBox(element) {
 
 // Animate the decorative face beneath the labels, inside its own tab strip.
 export function slideSelection(origin, target) {
+  if (!origin || !target.animate) return
   const end = visibleBox(target)
-  if (!origin || !end || !target.animate) return
+  if (!end) return
   const styles = getComputedStyle(target)
   target.animate(
     [
