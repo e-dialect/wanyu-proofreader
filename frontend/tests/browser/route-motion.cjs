@@ -156,6 +156,23 @@ async function checkTaskTabs(page) {
   }
   await page.goBack()
   await page.getByRole('heading', { name: '我的问题与草稿' }).waitFor()
+  const empty = page.getByText('还没有服务端草稿或问题报告', { exact: true })
+  await empty.waitFor()
+  const problems = Promise.withResolvers()
+  await page.route(
+    '**/api/fangji/my-problems',
+    async (request) => {
+      await problems.promise
+      await request.fulfill({ json: { drafts: [{ id: 'draft1', page_number: 3 }], items: [] } })
+    },
+    { times: 1 }
+  )
+  await page.getByRole('button', { name: '刷新问题与草稿' }).click()
+  await page.getByText('正在读取问题与草稿…', { exact: true }).waitFor()
+  assert.equal(await empty.count(), 0)
+  problems.resolve()
+  await page.getByRole('button', { name: '恢复任务' }).waitFor()
+  assert.equal(await page.getByRole('heading', { name: '我的问题', exact: true }).count(), 0)
   assert.deepEqual(await page.evaluate(() => window.taskSlides), [1, 1, 1, -1])
   assert.equal(await page.evaluate(() => window.taskSelectionSlides.length), 4)
   await page.emulateMedia({ reducedMotion: 'reduce' })
