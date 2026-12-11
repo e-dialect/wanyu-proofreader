@@ -110,7 +110,7 @@
           {{ draft.savedAt ? formatTime(draft.savedAt) : '时间未知' }}
         </li>
       </ul>
-      <div class="flex gap-2">
+      <div class="action-row">
         <button class="btn btn-secondary" :disabled="!drafts.length" @click="exportDrafts">
           导出全部草稿</button
         ><button class="btn btn-secondary" :disabled="!drafts.length" @click="prepareDraftRemoval">

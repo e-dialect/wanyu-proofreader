@@ -11,7 +11,7 @@
           }}
         </p>
       </div>
-      <div class="page-heading-actions">
+      <div class="action-row page-heading-actions">
         <AppButton variant="ghost" :loading="loading" @click="loadProjects">
           <AppIcon name="refresh" />刷新</AppButton
         ><RouterLink v-if="auth.canCreateProjects" to="/admin/projects/new" class="btn btn-primary"
@@ -31,7 +31,7 @@
       <div ref="joinStatus" role="status" tabindex="-1">
         <strong>已加入 {{ joinedProject.name }}</strong>
       </div>
-      <div class="project-joined-actions">
+      <div class="action-row project-joined-actions">
         <RouterLink to="/projects?view=mine" class="btn btn-secondary">查看我的项目</RouterLink>
         <RouterLink
           v-if="joinedProject.capabilities.canProofread"

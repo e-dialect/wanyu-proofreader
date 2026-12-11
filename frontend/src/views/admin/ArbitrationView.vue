@@ -211,7 +211,13 @@
             <div>
               <h2>字段处理</h2>
             </div>
-            <div class="arbitration-toolbar__view" role="group" aria-label="字段显示范围">
+            <AppSwitchGroup
+              :active="showAllFields"
+              panel=".arbitration-fields"
+              as="div"
+              class="arbitration-toolbar__view"
+              aria-label="字段显示范围"
+            >
               <button
                 type="button"
                 :class="{ active: !showAllFields }"
@@ -228,7 +234,7 @@
               >
                 全部字段 {{ headers.length }}
               </button>
-            </div>
+            </AppSwitchGroup>
           </header>
 
           <p v-if="differingHeaders.length" class="arbitration-diff-note">
@@ -522,6 +528,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import RawTextArea from '@/components/editor/RawTextArea.vue'
 import { insertTextareaText, insertTextAtSelection } from '@/lib/textareaEdit'
 import AppFieldValue from '@/components/AppFieldValue.vue'

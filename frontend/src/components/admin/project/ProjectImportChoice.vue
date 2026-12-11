@@ -1,6 +1,13 @@
 <template>
   <section aria-label="材料导入">
-    <div class="project-import-methods">
+    <AppSwitchGroup
+      :active="method"
+      appearance="cards"
+      panel="[data-import-panel]"
+      aria-label="导入方式"
+      as="div"
+      class="project-import-methods"
+    >
       <button
         v-for="item in importMethods"
         :key="item.key"
@@ -13,7 +20,7 @@
         <strong>{{ item.label }}</strong>
         <span>{{ item.description }}</span>
       </button>
-    </div>
+    </AppSwitchGroup>
     <RouterLink
       :to="{
         path: '/admin/guide/project-files',
@@ -25,6 +32,7 @@
   </section>
 </template>
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 defineProps({

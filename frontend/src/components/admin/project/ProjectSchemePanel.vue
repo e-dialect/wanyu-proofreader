@@ -22,7 +22,12 @@
     </div>
     <template v-else>
       <div class="scheme-view-controls">
-        <nav class="scheme-tabs" aria-label="记音整理工作">
+        <AppSwitchGroup
+          :active="schemeView"
+          panel="[data-scheme-panel]"
+          class="scheme-tabs"
+          aria-label="记音整理工作"
+        >
           <AppButton
             type="button"
             :aria-current="schemeView === 'jobs' ? 'page' : undefined"
@@ -36,7 +41,7 @@
           >
             人工复核 <span v-if="reviewTotalItems">{{ reviewTotalItems }}</span>
           </AppButton>
-        </nav>
+        </AppSwitchGroup>
         <AppButton
           type="button"
           variant="secondary"
@@ -49,7 +54,7 @@
       </div>
       <p v-if="schemeError" class="alert alert-error" role="alert">{{ schemeError }}</p>
       <p v-if="schemeSuccess" class="alert alert-success" role="status">{{ schemeSuccess }}</p>
-      <section v-show="schemeView === 'jobs'" aria-label="转换作业">
+      <section data-scheme-panel v-show="schemeView === 'jobs'" aria-label="转换作业">
         <p v-if="adapterError" class="alert alert-error" role="alert">{{ adapterError }}</p>
         <div v-else-if="!canGenerate" class="scheme-rule-unavailable" role="status">
           <strong>当前没有可用于正式转换的规则</strong>
@@ -138,16 +143,22 @@
           处理 {{ reviewTotalItems }} 条待复核记音
         </AppButton>
       </section>
-      <section v-show="schemeView === 'review'" aria-label="归一复核工作区">
+      <section data-scheme-panel v-show="schemeView === 'review'" aria-label="归一复核工作区">
         <h3>复核队列</h3>
         <p class="text-sm text-muted mb-3">
           核对待确认或暂未支持的记音。确认统一写法时请填写依据，已保存的人工结论在重跑时保留。
         </p>
-        <div class="flex gap-2 items-center mb-2" role="group" aria-label="复核队列状态筛选">
+        <AppSwitchGroup
+          :active="reviewStatusFilter"
+          as="div"
+          class="mb-2"
+          panel=".scheme-queue-layout"
+          aria-label="复核队列状态筛选"
+        >
           <AppButton
             type="button"
             size="sm"
-            :variant="reviewStatusFilter === 'all' ? 'primary' : 'secondary'"
+            :aria-pressed="reviewStatusFilter === 'all'"
             @click="setReviewFilter('all')"
           >
             全部待复核
@@ -155,7 +166,7 @@
           <AppButton
             type="button"
             size="sm"
-            :variant="reviewStatusFilter === 'AMBIGUOUS' ? 'primary' : 'secondary'"
+            :aria-pressed="reviewStatusFilter === 'AMBIGUOUS'"
             @click="setReviewFilter('AMBIGUOUS')"
           >
             需人工确认
@@ -163,12 +174,12 @@
           <AppButton
             type="button"
             size="sm"
-            :variant="reviewStatusFilter === 'UNSUPPORTED' ? 'primary' : 'secondary'"
+            :aria-pressed="reviewStatusFilter === 'UNSUPPORTED'"
             @click="setReviewFilter('UNSUPPORTED')"
           >
             暂未支持
           </AppButton>
-        </div>
+        </AppSwitchGroup>
         <AppButton
           type="button"
           size="sm"
@@ -206,7 +217,13 @@
         <template v-if="reviewRows.length">
           <p class="text-sm text-muted">共 {{ reviewTotalItems }} 条待复核。</p>
           <div class="scheme-queue-layout">
-            <nav class="scheme-queue" aria-label="选择复核条目">
+            <AppSwitchGroup
+              :active="selectedReviewRows[0]?.id || ''"
+              appearance="cards"
+              panel=".scheme-queue-layout .assist-list"
+              class="scheme-queue"
+              aria-label="选择复核条目"
+            >
               <AppButton
                 v-for="row in reviewRows"
                 :key="row.id"
@@ -218,7 +235,7 @@
                 ><span>{{ normalizationStatusLabel(row.normalization_status) }}</span
                 ><small>{{ row.source_pronunciation || '（空）' }}</small>
               </AppButton>
-            </nav>
+            </AppSwitchGroup>
             <ul class="assist-list scheme-active-review">
               <li v-for="row in selectedReviewRows" :key="row.id" class="assist-row">
                 <div>
@@ -358,6 +375,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppField from '@/components/AppField.vue'
@@ -750,25 +768,6 @@ defineExpose({ setupSchemeObserver, setView })
   justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: var(--space-4);
-}
-.scheme-tabs {
-  display: flex;
-  gap: var(--space-2);
-}
-.scheme-tabs button {
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  color: var(--gray-600);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-}
-.scheme-tabs [aria-current='page'] {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
-  font-weight: 600;
 }
 .scheme-queue-layout {
   display: grid;

@@ -33,6 +33,7 @@
     <section
       id="review-source"
       ref="sourcePanel"
+      :inert="sourceCollapsed"
       tabindex="-1"
       class="editor-panel source-panel"
       aria-label="来源原文"
@@ -100,10 +101,11 @@
             </p>
           </template>
           <template #range>
-            <div
+            <AppSwitchGroup
+              :active="Boolean(visibleSourceRegion)"
+              as="div"
               v-if="hasSourceRegion"
               class="source-view-options"
-              role="group"
               aria-label="原文显示范围"
             >
               <button
@@ -123,7 +125,7 @@
               >
                 整页
               </button>
-            </div>
+            </AppSwitchGroup>
           </template>
           <template #navigation>
             <div class="editor-toolbar pdf-page-navigation" role="group" aria-label="PDF 页码导航">
@@ -341,18 +343,26 @@
           </button>
         </template>
       </div>
-      <div id="project-character-tray" class="keyboard-dock-content">
-        <slot
-          name="keyboard"
-          :project-id="activeProjectId"
-          :open="keyboardOpen && !suspended"
-        ></slot>
-      </div>
+      <AppExpandTransition>
+        <div
+          v-show="keyboardOpen && !suspended"
+          id="project-character-tray"
+          class="keyboard-dock-content"
+        >
+          <slot
+            name="keyboard"
+            :project-id="activeProjectId"
+            :open="keyboardOpen && !suspended"
+          ></slot>
+        </div>
+      </AppExpandTransition>
     </aside>
   </main>
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import {
   computed,
   nextTick,
@@ -919,27 +929,6 @@ function applyPdfPageInput() {
 .repair-actions .app-icon {
   width: 1rem;
   height: 1rem;
-}
-.source-view-options {
-  display: inline-flex;
-  max-width: 100%;
-  border: 1px solid var(--line);
-  padding: 2px;
-  border-radius: var(--radius);
-  background: var(--paper-quiet);
-}
-.source-view-options .pdf-tool {
-  border: 0;
-  border-radius: var(--radius-key);
-  background: transparent;
-}
-.source-view-options .pdf-tool[aria-pressed='true'] {
-  background: var(--primary);
-  color: var(--on-fill);
-  font-weight: 700;
-}
-.source-view-options .pdf-tool[aria-pressed='true']:hover {
-  background: var(--primary-dark);
 }
 @media (max-width: 768px) {
   .repair-actions .btn {

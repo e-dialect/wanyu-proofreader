@@ -43,71 +43,79 @@
               <AppIcon :name="selected?.id === item.id ? 'chevron-up' : 'chevron'" />
             </AppButton>
           </div>
-          <div v-if="selected?.id === item.id" class="feedback-detail">
-            <AppStatusPanel
-              v-if="loadingPreview"
-              state="pending"
-              message="正在读取反馈所用的 PDF…"
-            />
-            <AppStatusPanel
-              v-if="previewError"
-              state="error"
-              :message="previewError"
-              retry-label="重新读取原文"
-              @retry="open(item)"
-            />
-            <div v-if="url" class="feedback-preview">
-              <div class="feedback-tools">
-                <p class="feedback-file">
-                  <AppIcon name="draft" />
-                  <span>{{ fileName }} · PDF 物理第 {{ item.physicalPage }} 页</span>
+          <AppExpandTransition>
+            <div v-if="selected?.id === item.id" class="feedback-detail">
+              <AppStatusPanel
+                v-if="loadingPreview"
+                state="pending"
+                message="正在读取反馈所用的 PDF…"
+              />
+              <AppStatusPanel
+                v-if="previewError"
+                state="error"
+                :message="previewError"
+                retry-label="重新读取原文"
+                @retry="open(item)"
+              />
+              <div v-if="url" class="feedback-preview">
+                <div class="feedback-tools">
+                  <p class="feedback-file">
+                    <AppIcon name="draft" />
+                    <span>{{ fileName }} · PDF 物理第 {{ item.physicalPage }} 页</span>
+                  </p>
+                  <AppSwitchGroup
+                    :active="view"
+                    panel=".feedback-viewer"
+                    as="div"
+                    class="feedback-views"
+                    aria-label="核对位置"
+                  >
+                    <AppButton
+                      v-for="option in views"
+                      :key="option.key"
+                      size="sm"
+                      variant="ghost"
+                      :aria-pressed="view === option.key"
+                      @click="view = option.key"
+                      >{{ option.label }}</AppButton
+                    >
+                  </AppSwitchGroup>
+                </div>
+                <div class="feedback-viewer">
+                  <PdfSinglePageViewer
+                    :src="url"
+                    :page-number="item.physicalPage"
+                    :source-region="region"
+                    :watermark-user-id="userId"
+                    :watermark-project-id="projectId"
+                    retry-enabled
+                    @retry="open(item)"
+                    @page-rendered="painted = $event"
+                    @preview-error="painted = null"
+                    @show-full-page="view = 'full'"
+                  />
+                </div>
+              </div>
+              <div class="feedback-decision">
+                <p v-if="item.suggestedRect && url && !canAccept" class="text-sm text-muted">
+                  请查看建议框，核对后可采纳。
                 </p>
-                <div class="feedback-views" role="group" aria-label="核对位置">
+                <div class="feedback-actions">
                   <AppButton
-                    v-for="option in views"
-                    :key="option.key"
-                    size="sm"
-                    :variant="view === option.key ? 'primary' : 'ghost'"
-                    :aria-pressed="view === option.key"
-                    @click="view = option.key"
-                    >{{ option.label }}</AppButton
+                    v-if="item.suggestedRect"
+                    variant="primary"
+                    :disabled="busy || !canAccept"
+                    @click="decide('accept')"
+                  >
+                    <AppIcon name="frame-check" />采纳建议框
+                  </AppButton>
+                  <AppButton :disabled="busy" @click="decide('dismiss')"
+                    >已核对，保留共享定位</AppButton
                   >
                 </div>
               </div>
-              <div class="feedback-viewer">
-                <PdfSinglePageViewer
-                  :src="url"
-                  :page-number="item.physicalPage"
-                  :source-region="region"
-                  :watermark-user-id="userId"
-                  :watermark-project-id="projectId"
-                  retry-enabled
-                  @retry="open(item)"
-                  @page-rendered="painted = $event"
-                  @preview-error="painted = null"
-                  @show-full-page="view = 'full'"
-                />
-              </div>
             </div>
-            <div class="feedback-decision">
-              <p v-if="item.suggestedRect && url && !canAccept" class="text-sm text-muted">
-                请查看建议框，核对后可采纳。
-              </p>
-              <div class="feedback-actions">
-                <AppButton
-                  v-if="item.suggestedRect"
-                  variant="primary"
-                  :disabled="busy || !canAccept"
-                  @click="decide('accept')"
-                >
-                  <AppIcon name="frame-check" />采纳建议框
-                </AppButton>
-                <AppButton :disabled="busy" @click="decide('dismiss')"
-                  >已核对，保留共享定位</AppButton
-                >
-              </div>
-            </div>
-          </div>
+          </AppExpandTransition>
         </li>
       </ul>
       <div v-if="offset || hasMore" class="feedback-actions">
@@ -123,6 +131,8 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'

@@ -56,16 +56,58 @@
 .app-disclosure__body {
   padding: var(--space-2) 0 var(--space-3);
 }
-/* Keep the document at its final height while the content appears. */
+
 @keyframes ui-disclosure-open {
   from {
     opacity: 0;
-    translate: 0 -3px;
+    height: 0;
+    translate: var(--disclosure-offset);
+  }
+  to {
+    height: var(--reka-collapsible-content-height);
   }
 }
 @keyframes ui-disclosure-close {
+  from {
+    height: var(--reka-collapsible-content-height);
+  }
   to {
+    height: 0;
+    translate: var(--disclosure-offset);
     opacity: 0;
+  }
+}
+/* Native in-flow details keep their summary, keyboard behavior and toggle events.
+   Floating menus own their positioning and do not participate in document height. */
+@supports selector(details::details-content) {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(
+      details:not(.shell-account, .task-actions-menu, .pdf-display-options, .onboarding-tip--header)
+    ) {
+      display: grid;
+      grid-template-rows: auto 0fr;
+      --disclosure-timing: var(--motion-fast) var(--ease-in);
+      transition: grid-template-rows var(--disclosure-timing);
+
+      &[open] {
+        grid-template-rows: auto 1fr;
+        --disclosure-timing: var(--motion-normal) var(--ease-out);
+      }
+      &::details-content {
+        min-height: 0;
+        overflow: clip;
+        opacity: 0;
+        translate: var(--disclosure-offset);
+        transition:
+          opacity var(--disclosure-timing),
+          translate var(--disclosure-timing),
+          content-visibility var(--disclosure-timing) allow-discrete;
+      }
+      &[open]::details-content {
+        opacity: 1;
+        translate: none;
+      }
+    }
   }
 }
 @media (max-width: 640px) {
@@ -218,5 +260,165 @@
   .app-menu[data-state='open'],
   .app-button[aria-busy='true'] .app-button__spinner {
     animation: none;
+  }
+}
+
+/* One selection surface sits under the native buttons or links. */
+.switch-group {
+  --button-hover-scale: none;
+  --button-press-scale: none;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  max-width: 100%;
+}
+.switch-face {
+  transition-property: none;
+  position: absolute;
+  pointer-events: none;
+  transform-origin: top left;
+  border: 1px solid var(--primary-line);
+  border-radius: var(--radius-inset);
+  background: var(--glass-sheen), var(--surface);
+  box-shadow: var(--shadow-control);
+}
+.switch-group--rail,
+.switch-group--steps {
+  display: flex;
+  gap: var(--space-1);
+  width: fit-content;
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-quiet);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.switch-group--rail > :is(button, a),
+.switch-group--steps > span:not(.switch-face) {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-inset);
+  color: var(--ink-muted);
+  background: transparent;
+  box-shadow: none;
+  font: 500 var(--text-sm) / 1.4 var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+.switch-group--rail > button.app-button {
+  display: inline-grid;
+}
+.switch-group--rail > :is(button, a):hover:not(:disabled, [aria-current], [aria-pressed='true']) {
+  color: var(--ink);
+  background: var(--primary-light);
+  text-decoration: none;
+}
+.switch-group--rail
+  > :is(button, a):is([aria-current]:not([aria-current='false']), [aria-pressed='true']),
+.switch-group--steps > [aria-current] {
+  color: var(--primary-dark);
+  font-weight: 650;
+  background: transparent;
+}
+.switch-group--rail > :is(button, a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.switch-group--rail > button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.switch-group--steps > span:not(.switch-face) {
+  cursor: default;
+  flex-shrink: 1;
+}
+.switch-group--list .switch-face {
+  background: var(--glass-sheen), var(--primary-light);
+}
+.switch-group--cards .switch-face {
+  z-index: var(--z-local);
+  background: transparent;
+  border: 2px solid var(--primary);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+@media (pointer: coarse), (max-width: 768px) {
+  .switch-group--rail > :is(button, a) {
+    min-height: var(--control-height-touch);
+  }
+}
+@media (max-width: 480px) {
+  .section-tabs.switch-group--rail > a {
+    min-width: var(--control-height-touch);
+    padding-inline: var(--space-2);
+  }
+}
+@media (forced-colors: active) {
+  .switch-face {
+    border: 2px solid Highlight;
+  }
+  .switch-group > :is([aria-current]:not([aria-current='false']), [aria-pressed='true']) {
+    text-decoration: underline;
+  }
+}
+
+.admin-pagination .pagination-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: var(--space-1);
+  gap: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-quiet);
+}
+.pagination-controls .btn {
+  --button-hover-scale: none;
+  --button-press-scale: none;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  box-shadow: none;
+}
+.pagination-controls .app-icon {
+  width: 1em;
+  height: 1em;
+}
+.pagination-controls > [aria-live] {
+  padding-inline: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.action-row > .btn {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .action-row > .btn {
+    flex: 1 1 auto;
+    min-height: var(--control-height-touch);
   }
 }

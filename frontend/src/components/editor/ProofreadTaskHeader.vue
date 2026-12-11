@@ -12,7 +12,7 @@
           :disabled="!canSwitchPrev"
           @click="emit('previous')"
         >
-          ‹
+          <AppIcon name="chevron-left" />
         </button>
         <span class="task-position" aria-label="当前任务位置" aria-live="polite">{{
           navigationLabel
@@ -23,7 +23,7 @@
           :disabled="!canSwitchNext"
           @click="emit('next')"
         >
-          ›
+          <AppIcon name="chevron-right" />
         </button>
       </div>
       <button
@@ -63,7 +63,7 @@
               :disabled="!canSwitchPrev"
               @click="emit('previous')"
             >
-              ‹</button
+              <AppIcon name="chevron-left" /></button
             ><span class="task-position" aria-label="当前任务位置">{{ navigationLabel }}</span
             ><button
               class="btn btn-quiet btn-sm"
@@ -71,7 +71,7 @@
               :disabled="!canSwitchNext"
               @click="emit('next')"
             >
-              ›
+              <AppIcon name="chevron-right" />
             </button>
           </div>
           <p v-if="leaseStatus" class="text-sm text-muted">{{ leaseStatus }}</p>
@@ -147,6 +147,7 @@
 <script setup>
 import { RouterLink } from 'vue-router'
 import { computed, inject, ref, watch } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppModal from '@/components/AppModal.vue'
 const feedbackOpen = ref(false)

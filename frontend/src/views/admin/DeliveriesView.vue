@@ -6,7 +6,7 @@
       :bypass="accessLost || unavailable"
     />
     <ProjectWorkspaceNav :project-id="projectId" active="delivery" />
-    <header class="page-heading">
+    <header class="page-heading" data-workspace-panel>
       <div>
         <div class="page-eyebrow">项目交付</div>
         <h1>
@@ -35,7 +35,12 @@
       </AppButton>
     </header>
     <BatchReportReturn :project-id="projectId" />
-    <nav class="delivery-tabs" aria-label="交付工作">
+    <AppSwitchGroup
+      :active="view"
+      panel="[data-delivery-panel]"
+      class="delivery-tabs"
+      aria-label="交付工作"
+    >
       <button
         type="button"
         :disabled="busy"
@@ -60,7 +65,7 @@
       >
         来源变更影响
       </button>
-    </nav>
+    </AppSwitchGroup>
     <div
       v-if="loadError && (view !== 'records' || accessLost || projectUnavailable)"
       class="alert alert-error"
@@ -78,15 +83,22 @@
     <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
 
     <section
+      data-delivery-panel
       v-if="!accessLost && !projectUnavailable && view === 'prepare' && !unavailable"
       class="card mb-6"
     >
-      <div class="delivery-steps" aria-label="交付准备步骤">
+      <AppSwitchGroup
+        :active="!preview ? 0 : preview.can_generate ? 2 : 1"
+        appearance="steps"
+        as="div"
+        class="delivery-steps"
+        aria-label="交付准备步骤"
+      >
         <span :aria-current="!preview ? 'step' : undefined">1 选择清单</span
         ><span :aria-current="preview && !preview.can_generate ? 'step' : undefined"
           >2 检查范围</span
         ><span :aria-current="preview?.can_generate ? 'step' : undefined">3 人工确认与生成</span>
-      </div>
+      </AppSwitchGroup>
       <h2>{{ preview ? '核对本次交付范围' : '选择本次交付的编选批次' }}</h2>
       <p class="text-muted">
         使用已确认的编选交接清单。范围外与待处理条目只声明标识和理由，默认不携带正文。
@@ -339,6 +351,7 @@
     </section>
 
     <DeliveryRecordsPanel
+      data-delivery-panel
       v-if="!accessLost && !projectUnavailable && view === 'records'"
       :metrics="metrics"
       :batch-report-context="batchReportContext"
@@ -354,8 +367,17 @@
       @open="openDelivery"
     />
 
-    <section v-if="!accessLost && !projectUnavailable && view === 'detail'" class="mb-6">
-      <nav class="delivery-tabs" aria-label="交付详情">
+    <section
+      data-delivery-panel
+      v-if="!accessLost && !projectUnavailable && view === 'detail'"
+      class="mb-6"
+    >
+      <AppSwitchGroup
+        :active="detailTab"
+        panel=".delivery-detail-card"
+        class="delivery-tabs"
+        aria-label="交付详情"
+      >
         <button
           :aria-current="detailTab === 'summary' ? 'page' : undefined"
           :disabled="busy"
@@ -369,8 +391,8 @@
         >
           回执与处置
         </button>
-      </nav>
-      <article v-for="item in visibleDeliveries" :key="item.id" class="card">
+      </AppSwitchGroup>
+      <article v-for="item in visibleDeliveries" :key="item.id" class="card delivery-detail-card">
         <div class="section-heading">
           <div>
             <h2>{{ item.recipient }} · 第 {{ item.version }} 版</h2>
@@ -513,7 +535,11 @@
       @cancel="navigate({ ...route.query, editor: route.query.editor ? undefined : 'closed' })"
     />
 
-    <section v-if="!accessLost && !projectUnavailable && view === 'impacts'" class="card">
+    <section
+      data-delivery-panel
+      v-if="!accessLost && !projectUnavailable && view === 'impacts'"
+      class="card"
+    >
       <h2>来源权利变更后的影响</h2>
       <p>查询受影响的历史包，再逐包追加停用凭据、升级记录和消费方通知。历史包保持原样。</p>
       <form class="settings-form" @submit.prevent="findImpacts">
@@ -556,6 +582,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { onBeforeUnmount } from 'vue'
 import { createDeliveryWorkspace } from '@/composables/createDeliveryWorkspace'
 import DeliveryRecordsPanel from '@/components/admin/delivery/DeliveryRecordsPanel.vue'

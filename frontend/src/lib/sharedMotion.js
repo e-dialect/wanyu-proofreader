@@ -17,6 +17,26 @@ export function visibleBox(element) {
     : null
 }
 
+// Animate the decorative face beneath the labels, inside its own tab strip.
+export function slideSelection(origin, target) {
+  const end = visibleBox(target)
+  if (!origin || !end || !target.animate) return
+  const styles = getComputedStyle(target)
+  target.animate(
+    [
+      {
+        transform: `translate(${origin.left - end.left}px, ${origin.top - end.top}px) scale(${origin.width / end.width}, ${origin.height / end.height})`
+      },
+      { transform: 'none' }
+    ],
+    {
+      id: 'switch-selection',
+      duration: parseFloat(styles.getPropertyValue('--motion-normal')),
+      easing: styles.getPropertyValue('--ease-travel').trim()
+    }
+  )
+}
+
 export function moveSharedElement(origin, target) {
   flights.get(target)?.()
   const end = visibleBox(target)
@@ -101,7 +121,22 @@ export function captureSharedRoute(to, from, motion) {
       )
     )
   }
-  for (const ink of document.querySelectorAll('.section-tabs__ink[data-motion-key]')) remember(ink)
+  for (const marker of document.querySelectorAll('.switch-face[data-choice-key]')) {
+    const box = visibleBox(marker)
+    if (box)
+      origins.set(marker.dataset.choiceKey, {
+        box,
+        index: Number(marker.dataset.choiceIndex),
+        at: performance.now()
+      })
+  }
+}
+
+export function takeMotionOrigin(key) {
+  const origin = origins.get(key)
+  origins.delete(key)
+  // A slow response should reveal content in its final reading position.
+  return origin && performance.now() - origin.at < 750 ? origin : null
 }
 
 function arrive(element, { value }) {
@@ -110,11 +145,8 @@ function arrive(element, { value }) {
     return
   }
   element.dataset.motionKey = value
-  const origin = origins.get(value)
-  if (!origin) return
-  origins.delete(value)
-  // A slow fetch should reveal the heading in its final reading position.
-  if (performance.now() - origin.at < 750) moveSharedElement(origin.box, element)
+  const origin = takeMotionOrigin(value)
+  if (origin) moveSharedElement(origin.box, element)
 }
 
 export const vSharedElement = {

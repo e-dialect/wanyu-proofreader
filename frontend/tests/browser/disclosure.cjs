@@ -5,6 +5,57 @@ const { chromium } = require('playwright')
 const base = process.env.REVIEW_BASE_URL || 'http://127.0.0.1:5173'
 const output = path.resolve(__dirname, '../../../output/playwright/disclosure')
 
+async function checkDisclosureMotion(page) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto(base + '/learn/first-project')
+  await page.getByRole('button', { name: '领取练习' }).click()
+  const native = page.locator('.practice-source')
+  await native.waitFor()
+  const samples = await native.evaluate(async (el) => {
+    const frame = () => new Promise(requestAnimationFrame)
+    const height = () => el.getBoundingClientRect().height
+    await document.fonts.ready
+    const expanded = height()
+    async function toggle(open) {
+      el.open = open
+      // The native pseudo-element's transitions are not exposed by getAnimations().
+      const transition = el
+        .getAnimations()
+        .find((a) => a.transitionProperty === 'grid-template-rows')
+      if (!transition) throw new Error('Missing disclosure height transition')
+      let middle
+      do {
+        await frame()
+        const pseudo = getComputedStyle(el, '::details-content')
+        const opacity = Number(pseudo.opacity)
+        if (
+          opacity > 0 &&
+          opacity < 1 &&
+          (!middle || Math.abs(opacity - 0.5) < Math.abs(middle.opacity - 0.5))
+        )
+          middle = {
+            height: height(),
+            opacity,
+            y: parseFloat(pseudo.translate.split(' ')[1])
+          }
+      } while (transition.playState !== 'finished')
+      return middle
+    }
+    const closing = await toggle(false)
+    const collapsed = height()
+    const opening = await toggle(true)
+    return { expanded, collapsed, closing, opening }
+  })
+  for (const sample of [samples.closing, samples.opening]) {
+    assert.ok(
+      sample.height > samples.collapsed && sample.height < samples.expanded,
+      JSON.stringify(samples)
+    )
+    assert.ok(sample.opacity > 0 && sample.opacity < 1)
+    assert.ok(sample.y < 0 && sample.y > -4)
+  }
+}
+
 ;(async () => {
   const browser = await chromium.launch({
     headless: true,
@@ -135,6 +186,7 @@ const output = path.resolve(__dirname, '../../../output/playwright/disclosure')
       true
     )
     await page.screenshot({ path: path.join(output, 'mobile-open.png') })
+    await checkDisclosureMotion(page)
     assert.deepEqual(errors, [])
     console.log(
       'PASS disclosure: lazy first mount/default and controlled opens, retained Unicode/selection, inert content, controlled-close focus and reduced motion'

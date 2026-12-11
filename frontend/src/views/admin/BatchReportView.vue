@@ -10,7 +10,7 @@
           {{ report.batch.filename || '导入批次' }} · <code>{{ batchId }}</code>
         </p>
       </div>
-      <div v-if="report" class="report-heading-actions">
+      <div v-if="report" class="action-row report-heading-actions">
         <a href="#report-exports" class="btn btn-primary">
           {{ selected?.status === 'completed' ? '查看报告文件' : '生成与下载' }}
         </a>
@@ -138,7 +138,7 @@
               下列数量取各编选记录保存时的结果，核对总数包含未采用条目，不能分摊为本导入批次的数量。
             </p>
           </div>
-          <div class="report-heading-actions">
+          <div class="action-row report-heading-actions">
             <RouterLink
               v-if="canCreateForBatch"
               :to="
@@ -221,7 +221,7 @@
             >
               等待回执 {{ reportDuration(item.waiting_seconds) }}
             </p>
-            <div class="report-heading-actions">
+            <div class="action-row report-heading-actions">
               <RouterLink
                 v-if="item.awaiting_receipt || item.workflow_state === 'pending_resolution'"
                 :to="

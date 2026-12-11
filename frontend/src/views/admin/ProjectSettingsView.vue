@@ -14,8 +14,13 @@
     <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
     <AppStatusPanel v-if="loading" state="pending" message="正在加载项目配置…" />
     <template v-else-if="project?.capabilities?.canManage">
-      <div class="project-settings-layout">
-        <nav class="project-settings-nav" aria-label="项目设置分区">
+      <div class="project-settings-layout" data-workspace-panel>
+        <AppSwitchGroup
+          :active="settingsView"
+          panel=".project-settings-content"
+          class="project-settings-nav"
+          aria-label="项目设置分区"
+        >
           <RouterLink
             v-for="item in settingSections"
             :key="item.key"
@@ -24,7 +29,7 @@
             :aria-current="settingsView === item.key ? 'page' : undefined"
             >{{ item.label }}</RouterLink
           >
-        </nav>
+        </AppSwitchGroup>
         <div class="project-settings-content">
           <AppStatusPanel v-if="sectionLoading" state="pending" message="正在打开设置分区…" />
           <AppStatusPanel
@@ -35,7 +40,9 @@
             @retry="activateSettings"
           />
           <div v-show="!sectionLoading && !sectionError">
-            <nav
+            <AppSwitchGroup
+              :active="memberView"
+              panel=".project-settings-section"
               v-if="settingsView === 'members'"
               class="project-subnav"
               aria-label="成员与账号功能"
@@ -51,7 +58,7 @@
                 :aria-current="memberView === item.key ? 'page' : undefined"
                 >{{ item.label }}</RouterLink
               >
-            </nav>
+            </AppSwitchGroup>
             <AppStatusPanel
               v-if="
                 settingsView === 'ownership' &&
@@ -267,37 +274,30 @@
                 </div>
               </div>
               <form class="settings-form" @submit.prevent="saveSettings">
-                <fieldset class="access-mode-grid">
-                  <legend class="form-label">新成员加入方式</legend>
-                  <label
-                    v-for="mode in accessModes"
-                    :key="mode.value"
-                    class="access-mode-option"
-                    :class="{ 'is-selected': settings.accessMode === mode.value }"
-                  >
-                    <input v-model="settings.accessMode" type="radio" :value="mode.value" />
-                    <span
-                      ><strong>{{ mode.label }}</strong
-                      ><small>{{ mode.description }}</small></span
-                    >
-                  </label>
-                </fieldset>
-                <AppField v-if="settings.accessMode === 'password'"
-                  ><template #label>{{
-                    project.access_mode === 'password'
-                      ? '更新项目口令（留空则保持不变）'
-                      : '设置项目口令'
-                  }}</template>
-                  <input
-                    v-model="settings.password"
-                    type="password"
-                    class="form-control"
-                    minlength="8"
-                    maxlength="72"
-                    autocomplete="new-password"
-                    placeholder="至少 8 个字符，UTF-8 编码最多 72 字节"
-                  />
-                </AppField>
+                <ProjectAccessModes
+                  v-model="settings.accessMode"
+                  :modes="accessModes"
+                  label="新成员加入方式"
+                />
+                <AppExpandTransition>
+                  <AppField v-show="settings.accessMode === 'password'"
+                    ><template #label>{{
+                      project.access_mode === 'password'
+                        ? '更新项目口令（留空则保持不变）'
+                        : '设置项目口令'
+                    }}</template>
+                    <input
+                      v-model="settings.password"
+                      type="password"
+                      :disabled="settings.accessMode !== 'password'"
+                      class="form-control"
+                      minlength="8"
+                      maxlength="72"
+                      autocomplete="new-password"
+                      placeholder="至少 8 个字符，UTF-8 编码最多 72 字节"
+                    />
+                  </AppField>
+                </AppExpandTransition>
                 <button class="btn btn-primary" :disabled="saving">
                   {{ saving ? '保存中…' : '保存项目设置' }}
                 </button>
@@ -596,7 +596,7 @@
                   <p>转移所有权后，你会保留为项目管理员；删除项目会释放创建额度。</p>
                 </div>
               </div>
-              <div class="danger-zone-actions">
+              <div class="action-row danger-zone-actions">
                 <div class="member-add-form">
                   <select v-model="nextOwnerId" class="form-control" aria-label="选择新所有者">
                     <option value="">选择新所有者</option>
@@ -630,6 +630,9 @@
 </template>
 
 <script setup>
+import ProjectAccessModes from '@/components/admin/project/ProjectAccessModes.vue'
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import AppDataTable from '@/components/AppDataTable.vue'
 import AppField from '@/components/AppField.vue'

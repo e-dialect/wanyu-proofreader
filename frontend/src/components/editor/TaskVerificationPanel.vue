@@ -130,7 +130,7 @@
             /></label>
           </template>
         </details>
-        <div class="verification-actions">
+        <div class="action-row verification-actions">
           <button
             type="button"
             class="btn btn-secondary btn-sm"
@@ -149,57 +149,59 @@
           </button>
           <RouterLink to="/tasks/problems" class="btn btn-quiet btn-sm">我的问题与草稿</RouterLink>
         </div>
-        <form v-if="reportOpen" class="verification-report" @submit.prevent="sendReport">
-          <label class="form-label"
-            >涉及字段<select
-              :value="report.field"
-              class="form-control"
-              :disabled="saving"
-              @change="switchReportTarget($event.target.value, '')"
+        <AppExpandTransition>
+          <form v-if="reportOpen" class="verification-report" @submit.prevent="sendReport">
+            <label class="form-label"
+              >涉及字段<select
+                :value="report.field"
+                class="form-control"
+                :disabled="saving"
+                @change="switchReportTarget($event.target.value, '')"
+              >
+                <option value="">整条／来源页</option>
+                <option v-for="field in fields" :key="field">{{ field }}</option>
+              </select></label
             >
-              <option value="">整条／来源页</option>
-              <option v-for="field in fields" :key="field">{{ field }}</option>
-            </select></label
-          >
-          <label class="form-label"
-            >问题类型<select v-model="report.category" class="form-control" :disabled="saving">
-              <option v-for="(label, key) in PROBLEM_TYPES" :key="key" :value="key">
-                {{ label }}
-              </option>
-            </select></label
-          >
-          <label class="form-label"
-            >相关提示（可选）<select
-              :value="report.finding"
-              class="form-control"
-              :disabled="saving"
-              @change="switchReportTarget(report.field, $event.target.value)"
+            <label class="form-label"
+              >问题类型<select v-model="report.category" class="form-control" :disabled="saving">
+                <option v-for="(label, key) in PROBLEM_TYPES" :key="key" :value="key">
+                  {{ label }}
+                </option>
+              </select></label
             >
-              <option value="">不针对某条提示</option>
-              <option v-for="hint in matchingHints" :key="hint.id" :value="hint.id">
-                {{ hint.field || '整条' }} · {{ hintKindLabel(hint.kind) }}
-              </option>
-            </select></label
-          >
-          <label class="form-label"
-            >问题说明<textarea
-              ref="reportDescription"
-              v-model="report.description"
-              class="form-control"
-              :disabled="saving"
-              required
-              maxlength="4000"
-              placeholder="说明看不清、无法输入或需要帮助的位置"
-            ></textarea>
-          </label>
-          <label class="form-label"
-            ><input v-model="report.blocking" type="checkbox" :disabled="saving" />
-            此问题使本条无法完成；保留草稿，等待处理</label
-          >
-          <button class="btn btn-primary btn-sm" :disabled="saving || !active">
-            {{ saving ? '正在保存…' : '保存草稿并提交问题' }}
-          </button>
-        </form>
+            <label class="form-label"
+              >相关提示（可选）<select
+                :value="report.finding"
+                class="form-control"
+                :disabled="saving"
+                @change="switchReportTarget(report.field, $event.target.value)"
+              >
+                <option value="">不针对某条提示</option>
+                <option v-for="hint in matchingHints" :key="hint.id" :value="hint.id">
+                  {{ hint.field || '整条' }} · {{ hintKindLabel(hint.kind) }}
+                </option>
+              </select></label
+            >
+            <label class="form-label"
+              >问题说明<textarea
+                ref="reportDescription"
+                v-model="report.description"
+                class="form-control"
+                :disabled="saving"
+                required
+                maxlength="4000"
+                placeholder="说明看不清、无法输入或需要帮助的位置"
+              ></textarea>
+            </label>
+            <label class="form-label"
+              ><input v-model="report.blocking" type="checkbox" :disabled="saving" />
+              此问题使本条无法完成；保留草稿，等待处理</label
+            >
+            <button class="btn btn-primary btn-sm" :disabled="saving || !active">
+              {{ saving ? '正在保存…' : '保存草稿并提交问题' }}
+            </button>
+          </form>
+        </AppExpandTransition>
         <p v-if="message" role="status">{{ message }}</p>
         <p v-if="saveError" class="alert alert-error" role="alert">{{ saveError }}</p>
         <ul v-if="data.reports.length" class="text-sm">
@@ -217,6 +219,7 @@
 </template>
 
 <script setup>
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {

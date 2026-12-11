@@ -9,6 +9,165 @@ async function fillLogin(page) {
   await page.getByLabel('密码', { exact: true }).fill('MotionFixture123!')
 }
 
+async function checkLoginMethods(page) {
+  const local = page.getByRole('button', { name: '万语校坊账号', exact: true })
+  const external = page.getByRole('button', { name: '外部测试账号', exact: true })
+  await fillLogin(page)
+  for (const [button, sign] of [
+    [external, 1],
+    [local, -1]
+  ]) {
+    await button.click()
+    await page.waitForFunction((sign) => {
+      const slide = window.routeEntries.at(-1)
+      return (
+        slide?.effect.target.matches('form') &&
+        Math.sign(parseFloat(slide.effect.getKeyframes()[0].translate)) === sign
+      )
+    }, sign)
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('#login-account').inputValue(), 'motion-fixture')
+    assert.equal(await page.locator('#login-password').inputValue(), '')
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const count = await page.evaluate(() => window.routeEntries.length)
+  await external.click()
+  assert.equal(await page.evaluate(() => window.routeEntries.length), count)
+  assert.deepEqual(
+    await page
+      .locator('.auth-methods > .switch-face')
+      .evaluate((el) =>
+        el.getAnimations().map((a) => a.id || a.transitionProperty || a.animationName)
+      ),
+    []
+  )
+  await local.click()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+}
+
+async function checkSelectionBounds(page, selector) {
+  await page.waitForFunction((selector) => {
+    const group = document.querySelector(selector)
+    const selected = group.querySelector(
+      '[aria-current]:not([aria-current="false"]), [aria-pressed="true"], label:has(> input[type="radio"]:checked)'
+    )
+    const marker = group.querySelector('.switch-face')
+    const control = selected.getBoundingClientRect()
+    const face = marker.getBoundingClientRect()
+    return (
+      !marker.hidden &&
+      ['left', 'top', 'width', 'height'].every((key) => Math.abs(control[key] - face[key]) <= 1)
+    )
+  }, selector)
+}
+
+async function checkPracticeChoices(page) {
+  const lessons = page.getByRole('navigation', { name: '练习条目' })
+  const controls = lessons.getByRole('button')
+  const viewport = page.viewportSize()
+  const count = await page.evaluate(() => window.routeEntries.length)
+  await controls.nth(2).focus()
+  await page.keyboard.press('Enter')
+  // Reverse while the first slide can still be in flight.
+  await controls.nth(1).evaluate((button) => button.click())
+  await page.waitForFunction((count) => window.routeEntries.length >= count + 2, count)
+  const directions = await page.evaluate(() =>
+    window.routeEntries
+      .slice(-2)
+      .map(
+        (animation) =>
+          animation.effect.target.matches('.practice-task') &&
+          Math.sign(parseFloat(animation.effect.getKeyframes()[0].translate))
+      )
+  )
+  assert.deepEqual(directions, [1, -1])
+  await checkSelectionBounds(page, '.practice-lessons')
+  await page.setViewportSize({ width: 320, height: 740 })
+  await checkSelectionBounds(page, '.practice-lessons')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' })
+  const before = await page.evaluate(() => window.routeEntries.length)
+  await controls.first().click()
+  assert.equal(await page.evaluate(() => window.routeEntries.length), before)
+  assert.equal(
+    await controls.first().evaluate((el) => getComputedStyle(el).textDecorationLine),
+    'underline'
+  )
+  await checkSelectionBounds(page, '.practice-lessons')
+  await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'none' })
+  await page.setViewportSize(viewport)
+  console.log(
+    'PASS: practice choices follow keyboard and rapid changes, reflow at 320px and honor accessibility preferences'
+  )
+}
+
+async function checkTaskTabs(page) {
+  await page.route('**/api/fangji/proofreading-queues?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        page: 1,
+        totalPages: 1,
+        totalItems: 0,
+        summary: { activeProjects: 0, availableProjects: 0, completedItems: 0, totalItems: 0 }
+      }
+    })
+  )
+  await page.route('**/api/fangji/my-problems', (route) =>
+    route.fulfill({ json: { drafts: [], items: [] } })
+  )
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate
+    window.taskSlides = []
+    window.taskSelectionSlides = []
+    Element.prototype.animate = function (frames, options) {
+      if (this.matches('.task-view-tabs .switch-face'))
+        window.taskSelectionSlides.push(frames[0].transform)
+      if (options?.id === 'route-entry' && this.matches('[data-route-panel]'))
+        window.taskSlides.push(Math.sign(parseFloat(frames[0].translate)))
+      return animate.call(this, frames, options)
+    }
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(process.env.REVIEW_BASE_URL + '/tasks')
+  const tabs = page.getByRole('navigation', { name: '任务视图' })
+  for (const label of ['待领取', '问题与草稿', '已提交']) {
+    await tabs.getByRole('link', { name: label }).click()
+    await tabs.locator('[aria-current="page"]').filter({ hasText: label }).waitFor()
+    assert.equal(await tabs.locator('[aria-current="page"]').count(), 1)
+  }
+  await page.goBack()
+  await page.getByRole('heading', { name: '我的问题与草稿' }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.taskSlides), [1, 1, 1, -1])
+  assert.equal(await page.evaluate(() => window.taskSelectionSlides.length), 4)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await tabs.getByRole('link', { name: '进行中' }).click()
+  await page.getByRole('heading', { name: '继续校对' }).waitFor()
+  assert.equal(await page.evaluate(() => window.taskSlides.length), 4)
+}
+
+async function checkAccessModeCards(page) {
+  await page.goto(process.env.REVIEW_BASE_URL + '/admin/projects/new')
+  const group = page.getByRole('group', { name: '访问方式' })
+  const members = group.getByRole('radio', { name: /指定成员/ })
+  const open = group.getByRole('radio', { name: /公开加入/ })
+  const gated = group.getByRole('radio', { name: /口令加入/ })
+  const password = page.locator('#new-project-password')
+  await members.focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await open.isChecked(), true)
+  await gated.check()
+  await password.fill('example-fixture')
+  await checkSelectionBounds(page, '.access-mode-grid')
+  await open.check()
+  await password.waitFor({ state: 'hidden' })
+  assert.equal(await password.isDisabled(), true)
+  await gated.check()
+  assert.equal(await password.inputValue(), 'example-fixture')
+  await checkSelectionBounds(page, '.access-mode-grid')
+  console.log('PASS: native radio keyboard navigation, card marker and conditional password field')
+}
+
 async function checkProjectPdfFullscreen(page) {
   const pdf = Buffer.from(
     (await fs.readFile(path.join(__dirname, '../fixtures/review-pdf.base64'), 'utf8')).trim(),
@@ -28,7 +187,9 @@ async function checkProjectPdfFullscreen(page) {
     route.fulfill({ json: auth })
   )
   await page.route('**/api/fangji/access-context', (route) =>
-    route.fulfill({ json: { managedProjectIds: [project], proofreadingProjectIds: [] } })
+    route.fulfill({
+      json: { managedProjectIds: [project], proofreadingProjectIds: [], canCreateProjects: true }
+    })
   )
   await page.route(`**/api/fangji/projects/${project}`, (route) =>
     route.fulfill({ json: { id: project, name: '合成项目', capabilities: { canManage: true } } })
@@ -62,6 +223,24 @@ async function checkProjectPdfFullscreen(page) {
     const [animation] = el.getAnimations()
     await animation.finished
   })
+  const methods = page.getByRole('group', { name: '导入方式' })
+  await methods.getByRole('button', { name: /导入结构化文本/ }).click()
+  await page.waitForURL('**/*method=csv*')
+  await checkSelectionBounds(page, '.project-import-methods')
+  await methods.getByRole('button', { name: /来源 PDF/ }).click()
+  await page.waitForURL('**/*method=pdf*')
+  await checkSelectionBounds(page, '.project-import-methods')
+  await page.screenshot({
+    path: path.join(process.env.SCREENSHOT_DIR, 'project-methods-desktop.png')
+  })
+  const viewport = page.viewportSize()
+  await page.setViewportSize({ width: 320, height: 740 })
+  await checkSelectionBounds(page, '.project-import-methods')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.screenshot({
+    path: path.join(process.env.SCREENSHOT_DIR, 'project-methods-mobile.png')
+  })
+  await page.setViewportSize(viewport)
   await page.getByRole('button', { name: '预览原文', exact: true }).click()
   const viewer = page.locator('.pdf-viewer')
   await viewer.locator('.pdf-canvas').waitFor()
@@ -93,6 +272,8 @@ async function checkProjectPdfFullscreen(page) {
   assert.equal(await frame.locator('.trail-gold').evaluate((el) => el.getAnimations().length), 1)
   console.log('PASS: project PDF fullscreen preserves one static frame on entry and exit')
   await checkSharedNavigation(page)
+  await checkTaskTabs(page)
+  await checkAccessModeCards(page)
 }
 
 async function checkSharedNavigation(page) {
@@ -109,7 +290,10 @@ async function checkSharedNavigation(page) {
     const animate = Element.prototype.animate
     Element.prototype.animate = function (...args) {
       const animation = animate.apply(this, args)
-      if (animation.id === 'shared-travel')
+      if (
+        animation.id === 'shared-travel' ||
+        (animation.id === 'switch-selection' && this.matches('.project-hub-tabs .switch-face'))
+      )
         window.travels.push({
           text: this.textContent.trim(),
           duration: animation.effect.getTiming().duration,
@@ -132,7 +316,7 @@ async function checkSharedNavigation(page) {
   )
   const tab = page.getByRole('navigation', { name: '项目视图' })
   await tab.getByRole('link', { name: '可加入', exact: true }).click()
-  await page.waitForFunction(() => window.travels.some((t) => !t.text && t.duration === 360))
+  await page.waitForFunction(() => window.travels.some((t) => !t.text && t.duration === 180))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await tab.getByRole('link', { name: '我的项目' }).click()
   await manage.click()
@@ -173,7 +357,7 @@ async function checkSharedNavigation(page) {
     'a slow heading appears in place'
   )
   console.log(
-    'PASS: project titles travel in both directions, directory tabs share their underline, reduced motion is immediate'
+    'PASS: project titles travel in both directions, directory tabs slide their selection, reduced motion is immediate'
   )
 }
 
@@ -191,6 +375,9 @@ async function main() {
         return entry
       }
     })
+    await page.route('**/api/fangji/auth/providers', (route) =>
+      route.fulfill({ json: { providers: [{ id: 'fixture', name: '外部测试账号' }] } })
+    )
     await page.goto(process.env.REVIEW_BASE_URL + '/login')
     const frame = page.locator('.page-frame')
     await page.getByRole('heading', { name: '登录', exact: true }).waitFor()
@@ -210,6 +397,7 @@ async function main() {
     await login.hover()
     assert.ok(await login.isDisabled())
     assert.equal(await login.evaluate((el) => getComputedStyle(el).scale), 'none')
+    await checkLoginMethods(page)
     await fillLogin(page)
     const label = login.locator('.app-button__content')
     await login.hover()
@@ -266,6 +454,7 @@ async function main() {
     await page.goto(process.env.REVIEW_BASE_URL + '/learn/first-project')
     await page.getByRole('heading', { name: '校对你的第一条词条' }).waitFor()
     assert.equal(await frame.locator('.frame-trail').count(), 0)
+    await checkPracticeChoices(page)
     await page.getByRole('button', { name: '从头重练' }).click()
     await page.getByRole('dialog').waitFor()
     const layerOrder = await frame.evaluate((el) => {

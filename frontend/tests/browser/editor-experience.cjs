@@ -234,6 +234,9 @@ const output =
     )
     await page.screenshot({ path: path.join(output, 'mobile-compact-controls.png') })
     await page.getByRole('button', { name: '查看原文', exact: true }).click()
+    await page
+      .locator('.experience-workspace')
+      .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
     const source = await page.locator('.source-panel').boundingBox()
     const fieldPanel = await page.locator('.fields-panel').boundingBox()
     assert.ok(

@@ -28,55 +28,57 @@
         <AppButton variant="ghost" @click="emit('continue', 'ocr')">去 PDF 文字提取</AppButton>
       </div>
     </section>
-    <section
-      v-if="previewOpen"
-      class="pdf-preview mb-3"
-      aria-labelledby="project-pdf-preview-heading"
-    >
-      <div class="pdf-actions pdf-preview-heading">
-        <div>
-          <h5 id="project-pdf-preview-heading" ref="previewHeading" tabindex="-1">原文预览</h5>
-          <p v-if="previewPageCount && !primaryPdf?.page_count" class="text-sm text-muted">
-            本次预览读到 {{ previewPageCount }} 个物理页
-          </p>
+    <AppExpandTransition>
+      <section
+        v-if="previewOpen"
+        class="pdf-preview mb-3"
+        aria-labelledby="project-pdf-preview-heading"
+      >
+        <div class="pdf-actions pdf-preview-heading">
+          <div>
+            <h5 id="project-pdf-preview-heading" ref="previewHeading" tabindex="-1">原文预览</h5>
+            <p v-if="previewPageCount && !primaryPdf?.page_count" class="text-sm text-muted">
+              本次预览读到 {{ previewPageCount }} 个物理页
+            </p>
+          </div>
+          <AppButton variant="secondary" @click="closePdfPreview(true)">关闭预览</AppButton>
         </div>
-        <AppButton variant="secondary" @click="closePdfPreview(true)">关闭预览</AppButton>
-      </div>
-      <p v-if="previewLoading" class="text-sm text-muted" role="status">正在读取原文…</p>
-      <div v-else-if="previewError" class="alert" role="alert">
-        {{ previewError }}
-        <AppButton variant="secondary" @click="loadPdfPreview">重试预览</AppButton>
-      </div>
-      <div v-else-if="previewUrl" class="pdf-preview-viewer">
-        <PdfSinglePageViewer
-          :src="previewUrl"
-          :page-number="previewPage"
-          @document-loaded="previewPageCount = $event"
-          :watermark-user-id="currentUserId()"
-          :watermark-project-id="projectId"
-        >
-          <template #navigation>
-            <div v-if="previewPageCount > 1" class="pdf-actions" aria-label="物理页导航">
-              <AppButton variant="secondary" :disabled="previewPage <= 1" @click="previewPage--"
-                >上一页</AppButton
-              >
-              <AppButton
-                variant="secondary"
-                :disabled="previewPage >= previewPageCount"
-                @click="previewPage++"
-                >下一页</AppButton
-              >
-              <PageJump
-                :page="previewPage"
-                :total-pages="previewPageCount"
-                label="目标物理页码"
-                @change="previewPage = $event"
-              />
-            </div>
-          </template>
-        </PdfSinglePageViewer>
-      </div>
-    </section>
+        <p v-if="previewLoading" class="text-sm text-muted" role="status">正在读取原文…</p>
+        <div v-else-if="previewError" class="alert" role="alert">
+          {{ previewError }}
+          <AppButton variant="secondary" @click="loadPdfPreview">重试预览</AppButton>
+        </div>
+        <div v-else-if="previewUrl" class="pdf-preview-viewer">
+          <PdfSinglePageViewer
+            :src="previewUrl"
+            :page-number="previewPage"
+            @document-loaded="previewPageCount = $event"
+            :watermark-user-id="currentUserId()"
+            :watermark-project-id="projectId"
+          >
+            <template #navigation>
+              <div v-if="previewPageCount > 1" class="pdf-actions" aria-label="物理页导航">
+                <AppButton variant="secondary" :disabled="previewPage <= 1" @click="previewPage--"
+                  >上一页</AppButton
+                >
+                <AppButton
+                  variant="secondary"
+                  :disabled="previewPage >= previewPageCount"
+                  @click="previewPage++"
+                  >下一页</AppButton
+                >
+                <PageJump
+                  :page="previewPage"
+                  :total-pages="previewPageCount"
+                  label="目标物理页码"
+                  @change="previewPage = $event"
+                />
+              </div>
+            </template>
+          </PdfSinglePageViewer>
+        </div>
+      </section>
+    </AppExpandTransition>
     <p class="text-sm text-muted mb-3">
       {{
         primaryPdf
@@ -154,6 +156,7 @@
 </template>
 
 <script setup>
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import PageJump from '@/components/PageJump.vue'
 import AppButton from '@/components/AppButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'

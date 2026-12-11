@@ -11,6 +11,7 @@
       </AppButton>
     </header>
 
+    <TaskViewTabs />
     <div v-if="practiceReturn" class="alert mb-4" role="note">
       <p>
         <strong>{{ practiceProject.name }}</strong> · 练习项目
@@ -18,42 +19,6 @@
       <RouterLink :to="practiceReturn" class="btn btn-secondary btn-sm">返回练习步骤</RouterLink>
     </div>
 
-    <nav class="task-view-tabs section-tabs" aria-label="任务视图">
-      <RouterLink
-        :to="taskViewRoute('active')"
-        :class="{ 'is-active': taskView === 'active' }"
-        :aria-current="taskView === 'active' ? 'page' : undefined"
-        >进行中<span
-          v-if="taskView === 'active'"
-          v-shared-element="'ink-tasks'"
-          class="section-tabs__ink"
-          aria-hidden="true"
-        ></span
-      ></RouterLink>
-      <RouterLink
-        :to="taskViewRoute('available')"
-        :class="{ 'is-active': taskView === 'available' }"
-        :aria-current="taskView === 'available' ? 'page' : undefined"
-        >待领取<span
-          v-if="taskView === 'available'"
-          v-shared-element="'ink-tasks'"
-          class="section-tabs__ink"
-          aria-hidden="true"
-        ></span
-      ></RouterLink>
-      <RouterLink to="/tasks/problems">问题与草稿</RouterLink>
-      <RouterLink
-        :to="taskViewRoute('reviewed')"
-        :class="{ 'is-active': taskView === 'reviewed' }"
-        :aria-current="taskView === 'reviewed' ? 'page' : undefined"
-        >已提交<span
-          v-if="taskView === 'reviewed'"
-          v-shared-element="'ink-tasks'"
-          class="section-tabs__ink"
-          aria-hidden="true"
-        ></span
-      ></RouterLink>
-    </nav>
     <p v-if="selectedProject" class="task-project-filter">
       下方任务列表仅显示所选项目；概况统计包含全部参与项目。<RouterLink
         :to="{ path: '/tasks', query: { view: taskView } }"
@@ -186,7 +151,7 @@
         </p>
         <RouterLink
           v-if="taskView === 'active'"
-          :to="taskViewRoute('available')"
+          :to="taskViewLocation('available', route.query)"
           class="btn btn-primary"
           >查看待领取任务</RouterLink
         >
@@ -309,7 +274,7 @@
 
           <footer class="project-work-card__footer">
             <span>{{ queueAction(queue).detail }}</span>
-            <div class="project-work-card__actions">
+            <div class="action-row project-work-card__actions">
               <AppButton
                 type="button"
                 :variant="taskView === 'reviewed' ? 'primary' : 'ghost'"
@@ -357,7 +322,8 @@
 </template>
 
 <script setup>
-import { vSharedElement } from '@/lib/sharedMotion'
+import TaskViewTabs from '@/components/TaskViewTabs.vue'
+import { taskViewLocation } from '@/lib/taskViews'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
 import { computed, defineAsyncComponent, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useAsyncResource } from '@/composables/useAsyncResource'
@@ -517,9 +483,6 @@ const displayQueues = computed(() =>
         : Boolean(reviewData.value?.[queue.project.id]?.items?.length)
   )
 )
-function taskViewRoute(view) {
-  return { path: '/tasks', query: { ...route.query, page: undefined, view } }
-}
 watch(
   () => route.query.view,
   () => {
