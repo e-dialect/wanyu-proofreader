@@ -104,6 +104,8 @@
           content-visibility var(--disclosure-timing) allow-discrete;
       }
       &[open]::details-content {
+        /* Make newly opened content focusable immediately; only the close needs a discrete delay. */
+        transition-property: opacity, translate;
         opacity: 1;
         translate: none;
       }
