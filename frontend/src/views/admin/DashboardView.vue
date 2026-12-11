@@ -29,7 +29,7 @@
     <AppStatusPanel
       v-if="error"
       state="error"
-      :title="hasResult ? '更新失败，当前显示上次结果。' : '项目状态暂时无法加载。'"
+      :title="projectInsights.length ? '更新失败，当前显示上次结果。' : '项目状态暂时无法加载。'"
       retry-label="重新加载"
       :busy="loading"
       @retry="loadDashboard()"
@@ -128,24 +128,26 @@
             {{ option.label }}
           </AppButton>
         </AppSwitchGroup>
-        <span v-if="loading && hasResult" class="admin-updating" role="status">正在更新…</span>
-        <span v-else-if="hasResult" class="section-count"
+        <span v-if="loading && projectInsights.length" class="admin-updating" role="status"
+          >正在更新，暂显示上次结果…</span
+        >
+        <span v-else-if="hasResult && !loading && !error" class="section-count"
           >{{ hasActiveFilters ? '找到 ' : '共 ' }}{{ pagination.totalItems }} 个项目</span
         >
       </div>
 
       <div id="admin-filter-results">
-        <AppStatusPanel v-if="loading && !hasResult" state="pending" message="正在加载项目…" />
-
-        <div v-else-if="!hasResult && error" class="empty-state">
-          <AppIcon name="refresh" />
-          <div class="empty-state-text">项目状态暂时不可用</div>
-          <p>请检查网络连接后重试；重试不会清空当前筛选条件。</p>
-          <AppButton class="mt-3" :loading="loading" @click="loadDashboard()"> 重新加载 </AppButton>
-        </div>
-
-        <AppStatusPanel v-else-if="projectInsights.length === 0" state="empty" reason="none">
-          <template v-if="hasActiveFilters && overallSummary.projects > 0">
+        <AppStatusPanel
+          v-if="loading && !projectInsights.length"
+          state="pending"
+          :message="hasActiveFilters ? '正在查找符合条件的项目…' : '正在加载项目…'"
+        />
+        <AppStatusPanel
+          v-else-if="hasResult && !error && !projectInsights.length"
+          state="empty"
+          reason="none"
+        >
+          <template v-if="hasActiveFilters">
             <AppIcon name="search" />
             <div class="empty-state-text">没有符合条件的项目</div>
             <p>当前搜索或快捷筛选没有结果，可以清除条件后查看全部项目。</p>
@@ -160,7 +162,13 @@
               alt=""
             />
             <div class="empty-state-text">还没有项目</div>
-            <p>创建项目后，先上传原文 PDF，再用 CSV 导入待校对条目。</p>
+            <p>
+              {{
+                auth.canCreateProjects
+                  ? '创建项目后，可以上传原文并导入待校对条目。'
+                  : '获得项目管理权限后，可以在这里查看项目进展。'
+              }}
+            </p>
             <RouterLink
               v-if="auth.canCreateProjects"
               to="/admin/projects/new"
@@ -173,7 +181,11 @@
           </template>
         </AppStatusPanel>
 
-        <AppDataTable v-else label="项目进展表" table-class="admin-project-table">
+        <AppDataTable
+          v-else-if="projectInsights.length"
+          label="项目进展表"
+          table-class="admin-project-table"
+        >
           <template #head>
             <tr>
               <th>项目</th>

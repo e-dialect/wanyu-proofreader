@@ -5,7 +5,12 @@
         <h1>我的任务</h1>
         <p>继续当前工作，或领取下一条材料。</p>
       </div>
-      <AppButton variant="ghost" @click="loadProjects" :loading="loading" loading-label="正在刷新">
+      <AppButton
+        variant="ghost"
+        @click="loadProjects"
+        :loading="listPending"
+        loading-label="正在刷新"
+      >
         <AppIcon name="refresh" />
         刷新项目
       </AppButton>
@@ -26,7 +31,7 @@
       >
     </p>
     <AppStatusPanel
-      v-if="taskView === 'reviewed' && reviewError"
+      v-if="taskView === 'reviewed' && !loading && !loadError && reviewError"
       state="error"
       :message="reviewError"
       retry-label="重新读取记录"
@@ -42,7 +47,8 @@
       @retry="loadProjects"
     >
       <p>{{ loadError }}</p>
-      <p v-if="hasLoadedProjects">下方保留上次成功加载的项目和统计，可能不是最新结果。</p>
+      <p v-if="displayPage?.items.length">下方保留上次成功加载的项目和统计。</p>
+      <p v-else-if="hasLoadedProjects">概况统计来自上次成功读取。</p>
       <p v-else>项目与统计暂不可用，这不代表没有任务。</p>
     </AppStatusPanel>
 
@@ -86,46 +92,18 @@
             }}
           </p>
         </div>
-        <span v-if="hasLoadedProjects && !loading" class="section-count"
-          >{{ totalProjects }} 个项目</span
-        >
+        <span v-if="listReady" class="section-count">{{ displayPage.totalItems }} 个项目</span>
       </div>
 
-      <p
-        v-if="loading && hasLoadedProjects"
-        class="text-sm text-muted"
-        role="status"
-        data-task-list-updating
-      >
+      <p v-if="listPending && displayPage?.items.length" class="text-sm text-muted" role="status">
         正在更新任务列表，已有内容仍可查看。
       </p>
-      <div
-        v-if="(loading && !hasLoadedProjects) || (taskView === 'reviewed' && reviewPending)"
-        class="project-card-grid"
-        aria-label="正在加载项目"
-      >
-        <div
-          v-for="index in 3"
-          :key="index"
-          class="project-work-card skeleton-card"
-          aria-hidden="true"
-        >
-          <span class="skeleton-line skeleton-line--short"></span>
-          <span class="skeleton-line"></span>
-          <span class="skeleton-line"></span>
-        </div>
-      </div>
-
-      <div
-        v-else-if="
-          hasLoadedProjects &&
-          !loading &&
-          !loadError &&
-          (taskView !== 'reviewed' || !reviewError) &&
-          displayQueues.length === 0
-        "
-        class="empty-state card"
-      >
+      <AppStatusPanel
+        v-if="listPending && !displayPage?.items.length"
+        state="pending"
+        :message="taskView === 'reviewed' ? '正在读取本人提交记录…' : '正在加载任务列表…'"
+      />
+      <div v-else-if="listReady && !displayPage.items.length" class="empty-state card">
         <img
           class="catalog-illustration"
           src="@/assets/collation-slips.webp"
@@ -158,9 +136,9 @@
         <RouterLink v-else to="/projects" class="btn btn-secondary">浏览项目</RouterLink>
       </div>
 
-      <div v-else-if="hasLoadedProjects" class="project-card-grid">
+      <div v-else-if="displayPage?.items.length" class="project-card-grid">
         <article
-          v-for="queue in displayQueues"
+          v-for="queue in displayPage.items"
           :key="queue.project.id"
           class="project-work-card"
           :class="`project-work-card--${queueAction(queue).tone}`"
@@ -310,10 +288,10 @@
         </article>
       </div>
       <AppPagination
-        v-if="totalPages > 1"
-        :page="currentPage"
-        :total-pages="totalPages"
-        :busy="loading"
+        v-if="displayPage?.totalPages > 1"
+        :page="displayPage.page"
+        :total-pages="displayPage.totalPages"
+        :busy="listPending"
         label="项目分页"
         @change="changeProjectPage"
       />
@@ -363,7 +341,6 @@ const route = useRoute()
 const auth = useAuthStore()
 const loading = ref(true)
 const hasLoadedProjects = ref(false)
-useQueueReturnPosition(hasLoadedProjects)
 const claimingProject = ref('')
 const reviewingProject = ref('')
 const loadError = ref('')
@@ -398,7 +375,8 @@ watch(
   }
 )
 
-const projectQueues = ref([])
+// Publish the rows and their page number together, after all required reads succeed.
+const displayPage = ref(null)
 const queueSummary = ref(summarizeProofreaderQueues([]))
 const currentPage = ref(Math.max(1, Number(route.query.page) || 1))
 const selectedProject = computed(() => String(route.query.project || ''))
@@ -433,8 +411,6 @@ watch(
 const taskView = computed(() =>
   ['active', 'available', 'reviewed'].includes(route.query.view) ? route.query.view : 'active'
 )
-const totalProjects = ref(0)
-const totalPages = ref(1)
 const queueResource = useAsyncResource(
   async ({ signal }) => {
     const userId = currentUserId(auth.user)
@@ -455,44 +431,42 @@ const queueResource = useAsyncResource(
 )
 
 const {
-  data: reviewData,
   pending: reviewPending,
   error: reviewError,
-  reload: loadReviews,
+  reload: readReviews,
   cancel: cancelReviews
 } = useAsyncResource(
-  async ({ signal }) => {
-    const results = await Promise.allSettled(
-      projectQueues.value.map(async (queue) => ({
-        id: queue.project.id,
-        result: await listReviewedProofreads(queue.project.id, { signal })
-      }))
+  async ({ signal }, queues) => {
+    const results = await Promise.all(
+      queues.map(async (queue) => {
+        const result = await listReviewedProofreads(queue.project.id, { signal })
+        return result.items.length ? queue : null
+      })
     )
-    const failed = results.find((result) => result.status === 'rejected')
-    if (failed) throw failed.reason
-    return Object.fromEntries(results.map((result) => [result.value.id, result.value.result]))
+    return results.filter(Boolean)
   },
   { formatError: (cause) => getPbMessage(cause, '本人提交记录暂时无法加载，请重试。') }
 )
-const displayQueues = computed(() =>
-  projectQueues.value.filter((queue) =>
-    taskView.value === 'active'
-      ? queue.activeMine > 0
-      : taskView.value === 'available'
-        ? Boolean(queue.nextPage)
-        : Boolean(reviewData.value?.[queue.project.id]?.items?.length)
-  )
+const listPending = computed(
+  () => loading.value || (taskView.value === 'reviewed' && reviewPending.value)
 )
-watch(
-  () => route.query.view,
-  () => {
-    if (taskView.value !== 'reviewed') cancelReviews()
-  }
+const listReady = computed(
+  () =>
+    displayPage.value !== null &&
+    !listPending.value &&
+    !loadError.value &&
+    !(taskView.value === 'reviewed' && reviewError.value)
 )
+useQueueReturnPosition(listReady)
+async function loadReviews() {
+  const page = queueResource.data.value
+  const result = await readReviews(page.items)
+  if (result.ok) displayPage.value = { ...page, items: result.data }
+}
 watch(
-  () => [route.query.page, route.query.project, route.query.view],
-  () => {
-    if (taskView.value === 'reviewed') cancelReviews()
+  [taskView, selectedProject, () => route.query.page],
+  ([view, project], [previousView, previousProject]) => {
+    if (view !== previousView || project !== previousProject) displayPage.value = null
     currentPage.value = Math.max(1, Number(route.query.page) || 1)
     void loadProjects()
   }
@@ -501,19 +475,23 @@ onMounted(loadProjects)
 
 async function loadProjects({ keepActionError = false } = {}) {
   if (!keepActionError) actionError.value = ''
-  const requestedPath = route.fullPath
+  if (reviewPending.value) cancelReviews()
   const result = await queueResource.reload()
-  if (!result.ok || route.fullPath !== requestedPath) return
-  projectQueues.value = result.data.items
+  if (!result.ok) return
   queueSummary.value = result.data.summary
   currentPage.value = result.data.page
-  totalPages.value = result.data.totalPages
-  totalProjects.value = Number(result.data.totalItems) || 0
   hasLoadedProjects.value = true
   if (taskView.value === 'reviewed') await loadReviews()
+  else {
+    const items = result.data.items.filter((queue) =>
+      taskView.value === 'active' ? queue.activeMine > 0 : Boolean(queue.nextPage)
+    )
+    displayPage.value = { ...result.data, items }
+  }
 }
 
 function changeProjectPage(page) {
+  if (page === currentPage.value) return loadProjects()
   router.push({ path: route.path, query: { ...route.query, page: String(page) } })
 }
 

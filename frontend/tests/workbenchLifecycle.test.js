@@ -11,7 +11,7 @@ const deferred = () => {
   })
   return { promise, resolve, reject }
 }
-function mountActions(view, resourceResults = []) {
+function mountActions(view, resourceResults = [], reviewPending = false) {
   const script = readFileSync(new URL(`../src/views/${view}.vue`, import.meta.url), 'utf8')
     .split('<script setup>')[1]
     .split('</script>')[0]
@@ -46,7 +46,7 @@ function mountActions(view, resourceResults = []) {
       const index = resources++
       return {
         data: ref(null),
-        pending: ref(false),
+        pending: ref(index === 2 && reviewPending),
         error: ref(''),
         reload: async () => {
           reloadCalls.push(index)
@@ -77,7 +77,7 @@ function mountActions(view, resourceResults = []) {
       key === Symbol.unscopables ? undefined : key in target ? target[key] : globalThis[key]
   })
   const names = view.endsWith('TaskHallView')
-    ? 'enterProject,openOwnReview,claimingProject,reviewingProject,actionError,taskView,hasLoadedProjects'
+    ? 'enterProject,openOwnReview,claimingProject,reviewingProject,actionError,taskView,hasLoadedProjects,loadProjects,displayPage'
     : 'startProject,opening,actionError,refresh'
   const api = new Function('environment', `with(environment) { ${script}; return { ${names} } }`)(
     proxy
@@ -131,13 +131,34 @@ test('a delayed own-review result cannot override navigation to another task tab
 })
 
 test('leaving the reviewed tab cancels its reader without blocking active tasks', () => {
-  const mounted = mountActions('proofreader/TaskHallView')
+  const mounted = mountActions('proofreader/TaskHallView', [], true)
   const viewWatch = mounted.watchers.find(
-    (watcher) =>
-      typeof watcher.read === 'function' && watcher.read.toString() === '() => route.query.view'
+    ({ read }) => Array.isArray(read) && read[0] === mounted.taskView
   )
-  viewWatch.callback()
+  mounted.displayPage.value = { page: 1, items: [queue] }
+  viewWatch.callback(['available', ''], ['reviewed', ''])
   assert.equal(mounted.reviewCancels(), 1)
+  assert.equal(mounted.displayPage.value, null)
+})
+
+test('a failed next page keeps the displayed tasks and page number until retry succeeds', async () => {
+  const results = []
+  const mounted = mountActions('proofreader/TaskHallView', results)
+  const firstPage = { page: 1, totalPages: 2, totalItems: 2, summary: {}, items: [queue] }
+  results[1] = { ok: true, data: firstPage }
+  await mounted.loadProjects()
+  mounted.route.query.page = '2'
+  results[1] = { ok: false }
+  const pages = mounted.watchers.find(
+    ({ read }) => Array.isArray(read) && read[0] === mounted.taskView
+  )
+  pages.callback(['available', '', '2'], ['available', '', '1'])
+  await Promise.resolve()
+  assert.deepEqual(mounted.displayPage.value, firstPage)
+  const secondPage = { ...firstPage, page: 2, items: [{ ...queue, project: { id: 'project2' } }] }
+  results[1] = { ok: true, data: secondPage }
+  await mounted.loadProjects()
+  assert.deepEqual(mounted.displayPage.value, secondPage)
 })
 
 test('a delayed home claim cannot redirect after the workbench unmounts', async () => {
