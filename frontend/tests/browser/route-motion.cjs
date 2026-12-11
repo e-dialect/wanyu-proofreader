@@ -202,7 +202,12 @@ async function checkProjectProblems(page) {
   // Two projects can use the same entry number. Only the selected project's
   // resume actions should be offered, even when the other project has records.
   const records = {
-    drafts: ['project1', 'project2'].map((project) => ({ id: project, project, page_number: 3 })),
+    drafts: ['project1', 'project2'].map((project) => ({
+      id: project,
+      project,
+      page_number: 3,
+      stale: project === 'project1'
+    })),
     items: ['project1', 'project2'].map((project, i) => ({
       id: project,
       project,
@@ -216,10 +221,29 @@ async function checkProjectProblems(page) {
     ...records.items[0],
     id: 'resolved1',
     page_number: 4,
+    stale: true,
     description: '扫描页已补正',
     issue: { status: 'resolved', feedback: '已更新页码。' }
   })
   await page.route('**/api/fangji/my-problems', (route) => route.fulfill({ json: records }))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(() => {
+    window.problemFades = []
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (frames, options) {
+      if (
+        options?.id === 'route-entry' &&
+        this.parentElement?.closest('[aria-labelledby="problems-title"]')
+      ) {
+        window.problemFades.push({
+          area: this.parentElement.matches('section.card') ? 'reports' : 'lists',
+          duration: options.duration,
+          fadesIn: frames[0].opacity < frames.at(-1).opacity && frames.at(-1).opacity === 1
+        })
+      }
+      return animate.call(this, frames, options)
+    }
+  })
   await page.goto(process.env.REVIEW_BASE_URL + '/tasks?project=project1')
   await page
     .getByRole('navigation', { name: '任务视图' })
@@ -233,12 +257,17 @@ async function checkProjectProblems(page) {
   assert.equal(await secondReport.count(), 0)
   assert.equal(await draftActions.count(), 1)
   const status = page.getByRole('combobox', { name: '问题处理状态' })
+  const recheck = page.getByRole('switch', { name: '只看需重新核对的记录' })
+  const fades = () => page.evaluate(() => window.problemFades)
+  const reportFade = { area: 'reports', duration: 120, fadesIn: true }
+  const listFade = { ...reportFade, area: 'lists' }
   async function chooseStatus(name) {
     await status.click()
     await page.getByRole('option', { name, exact: true }).click()
   }
   await chooseStatus('处理中')
   await page.getByText('暂无「处理中」的问题报告').waitFor()
+  assert.deepEqual(await fades(), [reportFade])
   assert.equal(await draftActions.count(), 1)
   assert.equal(await page.getByRole('button', { name: '回到对应任务' }).count(), 0)
   await chooseStatus('已处理')
@@ -249,7 +278,34 @@ async function checkProjectProblems(page) {
   await page.getByText('已更新页码。').waitFor()
   assert.equal(await firstReport.count(), 0)
   assert.equal(await secondReport.count(), 0)
-  await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, 'project-problems.png') })
+  await recheck.focus()
+  await page.keyboard.press('Space')
+  const staleCounts = page.getByText('显示 1 / 1 份问题报告')
+  await staleCounts.waitFor()
+  assert.equal(await recheck.evaluate((el) => el === document.activeElement && el.checked), true)
+  assert.equal(await draftActions.count(), 1)
+  assert.deepEqual(await fades(), [listFade])
+  const thumbTiming = () =>
+    recheck.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)
+  assert.ok((await thumbTiming()).split(', ').includes('0.18s'))
+  await page.screenshot({
+    path: path.join(process.env.SCREENSHOT_DIR, 'project-problems.png'),
+    animations: 'disabled'
+  })
+  await all.click()
+  await all.waitFor({ state: 'detached' })
+  assert.deepEqual(await fades(), [listFade, listFade])
+  assert.equal(await draftActions.count(), 1)
+  assert.equal(await secondReport.count(), 0)
+  await page.goBack()
+  await all.waitFor()
+  await page.reload()
+  await staleCounts.waitFor()
+  assert.equal(await recheck.isChecked(), true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await recheck.uncheck()
+  await counts.waitFor()
+  assert.ok((await thumbTiming()).split(', ').every((duration) => parseFloat(duration) < 0.001))
   await all.click()
   await secondReport.waitFor()
   await page.getByText('显示 2 / 3 份问题报告').waitFor()
@@ -280,7 +336,18 @@ async function checkProjectProblems(page) {
   await all.click()
   await secondReport.waitFor()
   assert.equal(await draftActions.count(), 1)
-  console.log('PASS: project scope for problems, drafts, refresh, empty state and history')
+  await recheck.check()
+  await page.getByText('当前范围没有需要重新核对的记录').waitFor()
+  assert.equal(await draftActions.count(), 0)
+  assert.equal(await secondReport.count(), 0)
+  await recheck.uncheck()
+  await secondReport.waitFor()
+  assert.deepEqual(
+    await fades(),
+    [],
+    'reduced motion skips project, status and recheck result fades'
+  )
+  console.log('PASS: project, status and recheck filters preserve scope and honor reduced motion')
 }
 
 async function checkAccessModeCards(page) {
