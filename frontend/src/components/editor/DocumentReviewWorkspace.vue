@@ -343,7 +343,7 @@
           </button>
         </template>
       </div>
-      <AppExpandTransition>
+      <AppExpandTransition @after-enter="scrollCurrentInput">
         <div
           v-show="keyboardOpen && !suspended"
           id="project-character-tray"

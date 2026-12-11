@@ -102,11 +102,13 @@ async function setup(browser, viewport, { admin = false, readOnly = false } = {}
       const toggle = page.getByRole('button', { name: '字符键盘', exact: true })
       await toggle.click()
       await page.getByRole('button', { name: '钉住', exact: true }).click()
-      assert.equal(
-        await first.evaluate(uncovered),
-        true,
-        `${width}: the active field stays visible above the tray`
-      )
+      // The expanded tray changes how much room the field panel has.
+      await page
+        .locator('#project-character-tray')
+        .evaluate((tray) =>
+          Promise.all(tray.getAnimations().map((animation) => animation.finished))
+        )
+      await page.waitForFunction(uncovered, await first.elementHandle())
       await page.getByRole('button', { name: '插入字符 ɑ', exact: true }).click()
       assert.equal(await first.inputValue(), '甲ɑ乙')
       assert.equal(await first.evaluate((el) => el === window.__flowInput), true)
