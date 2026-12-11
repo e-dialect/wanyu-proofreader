@@ -217,6 +217,8 @@ const output =
     assert.equal(Number(await divider.getAttribute('aria-valuenow')), width)
     await page.getByRole('button', { name: '系统输入 / 收起', exact: true }).click()
     await page.setViewportSize({ width: 390, height: 844 })
+    // The leaving tray still occupies the bottom row until its collapse finishes.
+    await page.locator('#project-character-tray').waitFor({ state: 'hidden' })
     const fieldNavigation = await page.getByRole('navigation', { name: '字段导航' }).boundingBox()
     const collapsedKeyboard = await toggle.boundingBox()
     assert.ok(
