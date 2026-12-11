@@ -209,9 +209,16 @@ async function checkProjectProblems(page) {
       page_number: 3,
       category: 'source_location',
       description: ['需核对原文页码', '需核对扫描位置'][i],
-      issue: { status: 'new' }
+      issue: { status: project === 'project1' ? 'new' : 'resolved' }
     }))
   }
+  records.items.push({
+    ...records.items[0],
+    id: 'resolved1',
+    page_number: 4,
+    description: '扫描页已补正',
+    issue: { status: 'resolved', feedback: '已更新页码。' }
+  })
   await page.route('**/api/fangji/my-problems', (route) => route.fulfill({ json: records }))
   await page.goto(process.env.REVIEW_BASE_URL + '/tasks?project=project1')
   await page
@@ -225,16 +232,38 @@ async function checkProjectProblems(page) {
   await firstReport.waitFor()
   assert.equal(await secondReport.count(), 0)
   assert.equal(await draftActions.count(), 1)
+  const status = page.getByRole('combobox', { name: '问题处理状态' })
+  async function chooseStatus(name) {
+    await status.click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  await chooseStatus('处理中')
+  await page.getByText('暂无「处理中」的问题报告').waitFor()
+  assert.equal(await draftActions.count(), 1)
+  assert.equal(await page.getByRole('button', { name: '回到对应任务' }).count(), 0)
+  await chooseStatus('已处理')
+  const counts = page.getByText('显示 1 / 2 份问题报告')
+  await counts.waitFor()
+  await page.reload()
+  await counts.waitFor()
+  await page.getByText('已更新页码。').waitFor()
+  assert.equal(await firstReport.count(), 0)
+  assert.equal(await secondReport.count(), 0)
   await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, 'project-problems.png') })
   await all.click()
   await secondReport.waitFor()
+  await page.getByText('显示 2 / 3 份问题报告').waitFor()
   assert.equal(await draftActions.count(), 2)
   await page.goBack()
-  await secondReport.waitFor({ state: 'detached' })
+  await counts.waitFor()
+  await chooseStatus('全部状态')
+  await firstReport.waitFor()
+  assert.equal(new URL(page.url()).searchParams.has('problemStatus'), false)
+  assert.equal(await secondReport.count(), 0)
   assert.equal(await draftActions.count(), 1)
 
   // Refresh removes the last records in this project while the other still has both types.
-  records.items.shift()
+  records.items = records.items.filter((item) => item.project !== 'project1')
   records.drafts.shift()
   await page.getByRole('button', { name: '刷新问题与草稿' }).click()
   await page.getByText('这个项目还没有你的草稿或问题报告').waitFor()

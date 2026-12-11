@@ -11,7 +11,10 @@
     </header>
     <TaskViewTabs />
     <p v-if="selectedProject" class="task-project-filter">
-      仅显示所选项目的问题与草稿。<RouterLink to="/tasks/problems">查看全部项目</RouterLink>
+      仅显示所选项目的问题与草稿。<RouterLink
+        :to="{ path: '/tasks/problems', query: { problemStatus: reportStatus || undefined } }"
+        >查看全部项目</RouterLink
+      >
     </p>
     <section data-route-panel aria-labelledby="problems-title">
       <h2 id="problems-title">我的问题与草稿</h2>
@@ -41,14 +44,30 @@
         </ul>
       </section>
       <section v-if="reports.length" class="card mt-4">
-        <h3>我的问题</h3>
-        <article v-for="report in reports" :key="report.id" class="problem-item">
+        <div class="section-heading">
+          <h3>我的问题</h3>
+          <AppSelect
+            aria-label="问题处理状态"
+            :model-value="reportStatus"
+            :options="reportStatusOptions"
+            @update:model-value="changeReportStatus"
+          />
+        </div>
+        <p v-if="reportStatus && !loading && !error" class="text-sm text-muted" role="status">
+          {{
+            filteredReports.length
+              ? `显示 ${filteredReports.length} / ${reports.length} 份问题报告`
+              : `暂无「${PROBLEM_STATES[reportStatus]}」的问题报告`
+          }}
+        </p>
+        <article v-for="report in filteredReports" :key="report.id" class="problem-item">
           <strong
             >第 {{ report.page_number }} 条 · {{ report.field || '整条' }} ·
             {{ PROBLEM_STATES[report.issue.status] }}</strong
           >
           <p>{{ PROBLEM_TYPES[report.category] }}：{{ report.description }}</p>
-          <p>{{ report.issue.feedback || '等待管理员受理。' }}</p>
+          <p v-if="report.issue.feedback">{{ report.issue.feedback }}</p>
+          <p v-else-if="report.issue.status === 'new'">等待管理员受理。</p>
           <p v-if="report.issue.impact">影响范围：{{ report.issue.impact }}</p>
           <p v-if="report.stale">来源、约定或配置已变更，旧处理意见需确认是否仍适用。</p>
           <button class="btn btn-secondary btn-sm" :disabled="busy" @click="resume(report.page)">
@@ -62,6 +81,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'
+import AppSelect from '@/components/AppSelect.vue'
 import { taskViewLocation } from '@/lib/taskViews'
 import TaskViewTabs from '@/components/TaskViewTabs.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -88,6 +108,22 @@ function inSelectedProject(records = []) {
 }
 const drafts = computed(() => inSelectedProject(data.value?.drafts))
 const reports = computed(() => inSelectedProject(data.value?.items))
+const reportStatusOptions = [
+  { value: '', label: '全部状态' },
+  ...Object.entries(PROBLEM_STATES).map(([value, label]) => ({ value, label }))
+]
+const reportStatus = computed(() => {
+  const value = route.query.problemStatus
+  return typeof value === 'string' && Object.hasOwn(PROBLEM_STATES, value) ? value : ''
+})
+function changeReportStatus(value) {
+  router.replace({ query: { ...route.query, problemStatus: value || undefined }, hash: route.hash })
+}
+const filteredReports = computed(() =>
+  reportStatus.value
+    ? reports.value.filter((report) => report.issue.status === reportStatus.value)
+    : reports.value
+)
 const hasEntries = computed(() => Boolean(drafts.value.length || reports.value.length))
 const loading = ref(false)
 const busy = ref(false)
@@ -124,6 +160,9 @@ async function resume(pageId) {
 }
 </script>
 <style scoped>
+.section-heading :deep(.app-select-trigger) {
+  width: auto;
+}
 .problem-item {
   border-top: 1px solid var(--line);
   padding: var(--space-3) 0;
