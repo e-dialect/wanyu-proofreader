@@ -198,6 +198,62 @@ async function checkMeasuredSelection(browser) {
   await page.close()
 }
 
+async function checkProjectProblems(page) {
+  // Two projects can use the same entry number. Only the selected project's
+  // resume actions should be offered, even when the other project has records.
+  const records = {
+    drafts: ['project1', 'project2'].map((project) => ({ id: project, project, page_number: 3 })),
+    items: ['project1', 'project2'].map((project, i) => ({
+      id: project,
+      project,
+      page_number: 3,
+      category: 'source_location',
+      description: ['需核对原文页码', '需核对扫描位置'][i],
+      issue: { status: 'new' }
+    }))
+  }
+  await page.route('**/api/fangji/my-problems', (route) => route.fulfill({ json: records }))
+  await page.goto(process.env.REVIEW_BASE_URL + '/tasks?project=project1')
+  await page
+    .getByRole('navigation', { name: '任务视图' })
+    .getByRole('link', { name: '问题与草稿' })
+    .click()
+  const draftActions = page.getByRole('button', { name: '恢复任务', exact: true })
+  const all = page.getByRole('link', { name: '查看全部项目', exact: true })
+  const firstReport = page.getByText(/需核对原文页码/)
+  const secondReport = page.getByText(/需核对扫描位置/)
+  await firstReport.waitFor()
+  assert.equal(await secondReport.count(), 0)
+  assert.equal(await draftActions.count(), 1)
+  await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, 'project-problems.png') })
+  await all.click()
+  await secondReport.waitFor()
+  assert.equal(await draftActions.count(), 2)
+  await page.goBack()
+  await secondReport.waitFor({ state: 'detached' })
+  assert.equal(await draftActions.count(), 1)
+
+  // Refresh removes the last records in this project while the other still has both types.
+  records.items.shift()
+  records.drafts.shift()
+  await page.getByRole('button', { name: '刷新问题与草稿' }).click()
+  await page.getByText('这个项目还没有你的草稿或问题报告').waitFor()
+  assert.equal(await draftActions.count(), 0)
+  assert.equal(await page.getByRole('button', { name: '回到对应任务' }).count(), 0)
+  const active = page.getByRole('link', { name: '查看进行中的任务' })
+  assert.equal(
+    new URL(await active.getAttribute('href'), page.url()).searchParams.get('project'),
+    'project1'
+  )
+  await page.screenshot({
+    path: path.join(process.env.SCREENSHOT_DIR, 'project-problems-empty.png')
+  })
+  await all.click()
+  await secondReport.waitFor()
+  assert.equal(await draftActions.count(), 1)
+  console.log('PASS: project scope for problems, drafts, refresh, empty state and history')
+}
+
 async function checkAccessModeCards(page) {
   await page.goto(process.env.REVIEW_BASE_URL + '/admin/projects/new')
   const group = page.getByRole('group', { name: '访问方式' })
@@ -326,6 +382,7 @@ async function checkProjectPdfFullscreen(page) {
   console.log('PASS: project PDF fullscreen preserves one static frame on entry and exit')
   await checkSharedNavigation(page)
   await checkTaskTabs(page)
+  await checkProjectProblems(page)
   await checkAccessModeCards(page)
 }
 
