@@ -334,7 +334,7 @@
             v-if="compact"
             class="btn btn-secondary btn-sm"
             :aria-pressed="pinned"
-            @click="pinned = !pinned"
+            @click="togglePinned"
           >
             {{ pinned ? '取消钉住' : '钉住' }}
           </button>
@@ -478,6 +478,16 @@ function openKeyboard() {
 function closeKeyboard() {
   keyboardOpen.value = false
   pinned.value = false
+}
+function togglePinned() {
+  pinned.value = !pinned.value
+  if (!pinned.value) return
+  void nextTick(() => {
+    const editor = workspace.value
+    // Focusing the dock can scroll the workspace offscreen on short viewports.
+    if (editor?.getBoundingClientRect().top < 0) editor.scrollIntoView({ block: 'start' })
+    scrollCurrentInput()
+  })
 }
 function savePreference() {
   if (!preferenceKey.value) return
