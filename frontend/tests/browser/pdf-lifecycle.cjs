@@ -10,6 +10,24 @@ const output =
   process.env.PDF_LIFECYCLE_OUTPUT ||
   path.resolve(__dirname, '../../../output/playwright/pdf-lifecycle')
 
+// The mobile source row starts at zero when motion is enabled. Check the
+// final reading space, not an arbitrary frame of the disclosure transition.
+async function waitForMobileSourceLayout(page) {
+  await page.waitForFunction(
+    () => {
+      const workspace = document.querySelector('.experience-workspace')
+      if (!workspace || workspace.classList.contains('pdf-collapsed')) return false
+      // Commit pending style changes before inspecting CSS transitions.
+      workspace.getBoundingClientRect()
+      return !workspace
+        .getAnimations()
+        .some((animation) => animation.transitionProperty === 'grid-template-rows')
+    },
+    null,
+    { timeout: 3000 }
+  )
+}
+
 // Hold the first blob read, without replacing PDF.js or changing its bytes.
 // Both the previous XHR transport and the component's fetch use this same
 // request barrier. Subsequent reads remain native, so account replacement must
@@ -707,6 +725,7 @@ async function main() {
       assert.equal(await toolbarFits(), true, 'Zoom controls fit the narrow desktop pane')
       await page.setViewportSize({ width: 320, height: 640 })
       await page.getByRole('button', { name: '查看原文', exact: true }).click()
+      await waitForMobileSourceLayout(page)
       assert.equal(await toolbarFits(), true, 'Zoom controls fit the 320 px mobile layout')
       assert((await page.locator('.pdf-scroll').boundingBox()).height >= 64, 'Room to read the PDF')
       assert(
@@ -934,6 +953,7 @@ async function main() {
         await page.getByRole('button', { name: '查看原文', exact: true }).click()
         const scan = page.locator('#review-source .pdf-scroll')
         const hasRoomForScan = async () => {
+          await waitForMobileSourceLayout(page)
           assert.ok(
             (await scan.boundingBox()).height >= 200,
             'source controls leave room to read and drag'
