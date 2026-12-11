@@ -10,6 +10,9 @@
       </AppButton>
     </header>
     <TaskViewTabs />
+    <p v-if="selectedProject" class="task-project-filter">
+      仅显示所选项目的问题与草稿。<RouterLink to="/tasks/problems">查看全部项目</RouterLink>
+    </p>
     <section data-route-panel aria-labelledby="problems-title">
       <h2 id="problems-title">我的问题与草稿</h2>
       <p>草稿与问题报告不计入完整校对人数。恢复后继续逐字段对照最新来源。</p>
@@ -17,16 +20,18 @@
       <p v-else-if="loading" class="text-sm text-muted" role="status">正在更新问题与草稿…</p>
       <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
       <AppStatusPanel v-if="data && !loading && !error && !hasEntries" state="empty" reason="none">
-        <div class="empty-state-text">还没有服务端草稿或问题报告</div>
+        <div class="empty-state-text">
+          {{ selectedProject ? '这个项目还没有你的草稿或问题报告' : '还没有服务端草稿或问题报告' }}
+        </div>
         <p>在校对时保存的未完成条目和提交的问题报告会显示在这里。</p>
         <RouterLink :to="taskViewLocation('active', $route.query)" class="btn btn-secondary"
           >查看进行中的任务</RouterLink
         >
       </AppStatusPanel>
-      <section v-if="data?.drafts.length" class="card mt-4">
+      <section v-if="drafts.length" class="card mt-4">
         <h3>未完成草稿</h3>
         <ul>
-          <li v-for="draft in data.drafts" :key="draft.id">
+          <li v-for="draft in drafts" :key="draft.id">
             第 {{ draft.page_number }} 条
             <span v-if="draft.stale">· 来源或约定已变化，恢复时须重新核对</span>
             <button class="btn btn-secondary btn-sm" :disabled="busy" @click="resume(draft.page)">
@@ -35,9 +40,9 @@
           </li>
         </ul>
       </section>
-      <section v-if="data?.items.length" class="card mt-4">
+      <section v-if="reports.length" class="card mt-4">
         <h3>我的问题</h3>
-        <article v-for="report in data.items" :key="report.id" class="problem-item">
+        <article v-for="report in reports" :key="report.id" class="problem-item">
           <strong
             >第 {{ report.page_number }} 条 · {{ report.field || '整条' }} ·
             {{ PROBLEM_STATES[report.issue.status] }}</strong
@@ -62,7 +67,7 @@ import TaskViewTabs from '@/components/TaskViewTabs.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import '@/styles/work-catalog.css'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   getMyProblems,
   resumeProblemTask,
@@ -73,8 +78,17 @@ import { saveTaskLease } from '@/lib/taskLease'
 import { currentUserId } from '@/services/authService'
 import { getPbMessage } from '@/utils/pbErrors'
 const router = useRouter()
+const route = useRoute()
 const data = ref(null)
-const hasEntries = computed(() => Boolean(data.value?.drafts.length || data.value?.items.length))
+const selectedProject = computed(() => String(route.query.project || ''))
+function inSelectedProject(records = []) {
+  return selectedProject.value
+    ? records.filter((record) => record.project === selectedProject.value)
+    : records
+}
+const drafts = computed(() => inSelectedProject(data.value?.drafts))
+const reports = computed(() => inSelectedProject(data.value?.items))
+const hasEntries = computed(() => Boolean(drafts.value.length || reports.value.length))
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
