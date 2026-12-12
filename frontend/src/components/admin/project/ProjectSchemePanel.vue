@@ -16,11 +16,12 @@
       </div>
     </div>
 
-    <div v-if="!schemeLoaded" class="skeleton-card" aria-label="正在加载拼音归一">
-      <span class="skeleton-line skeleton-line--short" aria-hidden="true"></span>
-      <span class="skeleton-line" aria-hidden="true"></span>
-    </div>
-    <template v-else>
+    <AppStatusPanel
+      v-if="schemeLoading && !schemeLoaded"
+      state="pending"
+      message="正在读取拼音归一方案…"
+    />
+    <template v-else-if="schemeLoaded">
       <div class="scheme-view-controls">
         <AppSwitchGroup
           :active="schemeView"
@@ -376,6 +377,7 @@
 
 <script setup>
 import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
+import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppField from '@/components/AppField.vue'

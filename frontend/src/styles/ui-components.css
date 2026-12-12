@@ -267,12 +267,24 @@
 
 /* One selection surface sits under the native buttons or links. */
 .switch-group {
+  anchor-scope: --choice;
   --button-hover-scale: none;
   --button-press-scale: none;
   position: relative;
   isolation: isolate;
   min-width: 0;
   max-width: 100%;
+}
+.switch-group > [data-switch-anchor] {
+  anchor-name: --choice;
+}
+.switch-face[data-anchored] {
+  position-anchor: --choice;
+  left: anchor(left);
+  top: anchor(top);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  position-visibility: anchors-visible;
 }
 .switch-face {
   transition-property: none;
@@ -293,6 +305,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper-quiet);
+  box-shadow: var(--shadow-inset);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -312,7 +325,7 @@
   color: var(--ink-muted);
   background: transparent;
   box-shadow: none;
-  font: 500 var(--text-sm) / 1.4 var(--font-ui);
+  font: 600 var(--text-sm) / 1.4 var(--font-ui);
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -331,8 +344,19 @@
   > :is(button, a):is([aria-current]:not([aria-current='false']), [aria-pressed='true']),
 .switch-group--steps > [aria-current] {
   color: var(--primary-dark);
-  font-weight: 650;
   background: transparent;
+}
+.switch-group--rail > .switch-face::after,
+.switch-group--steps > .switch-face::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  width: 1rem;
+  height: 2px;
+  margin-inline: auto;
+  border-radius: var(--radius-hairline);
+  background: var(--primary);
 }
 .switch-group--rail > :is(button, a):focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -353,7 +377,7 @@
   z-index: var(--z-local);
   background: transparent;
   border: 2px solid var(--primary);
-  border-radius: var(--radius-panel);
+  border-radius: var(--switch-card-radius, var(--radius));
   box-shadow: none;
 }
 @media (pointer: coarse), (max-width: 768px) {

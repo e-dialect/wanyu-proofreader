@@ -307,7 +307,8 @@ async function api(endpoint, token, body, method = 'POST') {
     })
     await search.fill('食')
     await emptyRequested
-    await section.getByRole('status').filter({ hasText: '正在更新条目' }).waitFor()
+    await section.getByRole('status').filter({ hasText: '正在加载条目' }).waitFor()
+    assert.equal(await section.getByText('当前条件 0 条', { exact: true }).count(), 0)
     assert.equal(await section.getByText('没有符合当前条件的条目', { exact: true }).count(), 0)
     releaseEmptyQuery()
     await section.getByRole('alert').filter({ hasText: '合成空态后续读取故障' }).waitFor()

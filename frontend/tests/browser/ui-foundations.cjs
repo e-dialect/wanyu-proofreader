@@ -150,7 +150,11 @@ const sources = [
     await go('/sources')
     await shot('sources-pending')
     if (phase === 'after') {
-      assert.equal((await page.locator('.skeleton-card').count()) > 0, true)
+      const pending = page.getByRole('status').filter({ hasText: '正在加载来源…' })
+      assert.equal(await pending.getByText('正在加载来源…', { exact: true }).isVisible(), true)
+      const bounds = await pending.boundingBox()
+      assert.ok(bounds.height < 100, 'The loading hint fits in a compact row')
+      assert.equal(await page.locator('[data-status-state="empty"]').count(), 0)
       await page.evaluate(() => window.__uiRouter.push('/blank'))
       pendingRelease?.()
       await page.getByText('已离开', { exact: true }).waitFor()
@@ -170,6 +174,34 @@ const sources = [
       await shot(name)
     }
     if (phase === 'after') {
+      await go('/dashboard')
+      await page.getByText('还没有项目', { exact: true }).waitFor()
+      const filter = Promise.withResolvers()
+      await page.route(
+        '**/api/fangji/project-insights?*',
+        async (request) => {
+          await filter.promise
+          await request.fulfill({ status: 503, json: { message: '合成读取失败' } })
+        },
+        { times: 1 }
+      )
+      await page.getByRole('button', { name: '待仲裁', exact: true }).click()
+      const results = page.locator('#admin-filter-results')
+      await results.getByText('正在查找符合条件的项目…', { exact: true }).waitFor()
+      assert.equal(await results.locator('.empty-state').count(), 0)
+      await page
+        .locator('.catalog-projects')
+        .screenshot({ animations: 'disabled', path: path.join(output, 'filter-loading.png') })
+      filter.resolve()
+      await page.getByRole('alert').filter({ hasText: '合成读取失败' }).waitFor()
+      assert.equal(await results.locator('.empty-state').count(), 0)
+      await page.getByRole('button', { name: '重新加载', exact: true }).click()
+      await results.getByText('没有符合条件的项目', { exact: true }).waitFor()
+      await page
+        .locator('.catalog-projects')
+        .screenshot({ animations: 'disabled', path: path.join(output, 'filter-empty.png') })
+      await results.getByRole('button', { name: '清除搜索与筛选' }).click()
+      await results.getByText('还没有项目', { exact: true }).waitFor()
       await go('/states')
       for (const message of [
         '没有符合条件的记录',

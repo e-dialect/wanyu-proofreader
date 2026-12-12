@@ -13,11 +13,18 @@
     <section data-route-panel aria-labelledby="problems-title">
       <h2 id="problems-title">我的问题与草稿</h2>
       <p>草稿与问题报告不计入完整校对人数。恢复后继续逐字段对照最新来源。</p>
-      <p v-if="loading" role="status">正在加载…</p>
+      <AppStatusPanel v-if="loading && !hasEntries" state="pending" message="正在读取问题与草稿…" />
+      <p v-else-if="loading" class="text-sm text-muted" role="status">正在更新问题与草稿…</p>
       <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
-      <section v-if="data" class="card mt-4">
+      <AppStatusPanel v-if="data && !loading && !error && !hasEntries" state="empty" reason="none">
+        <div class="empty-state-text">还没有服务端草稿或问题报告</div>
+        <p>在校对时保存的未完成条目和提交的问题报告会显示在这里。</p>
+        <RouterLink :to="taskViewLocation('active', $route.query)" class="btn btn-secondary"
+          >查看进行中的任务</RouterLink
+        >
+      </AppStatusPanel>
+      <section v-if="data?.drafts.length" class="card mt-4">
         <h3>未完成草稿</h3>
-        <p v-if="!data.drafts.length" class="empty-state-text">暂无服务端草稿。</p>
         <ul>
           <li v-for="draft in data.drafts" :key="draft.id">
             第 {{ draft.page_number }} 条
@@ -28,9 +35,8 @@
           </li>
         </ul>
       </section>
-      <section v-if="data" class="card mt-4">
+      <section v-if="data?.items.length" class="card mt-4">
         <h3>我的问题</h3>
-        <p v-if="!data.items.length" class="empty-state-text">尚未提交问题。</p>
         <article v-for="report in data.items" :key="report.id" class="problem-item">
           <strong
             >第 {{ report.page_number }} 条 · {{ report.field || '整条' }} ·
@@ -49,7 +55,9 @@
   </main>
 </template>
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import AppStatusPanel from '@/components/AppStatusPanel.vue'
+import { taskViewLocation } from '@/lib/taskViews'
 import TaskViewTabs from '@/components/TaskViewTabs.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -66,6 +74,7 @@ import { currentUserId } from '@/services/authService'
 import { getPbMessage } from '@/utils/pbErrors'
 const router = useRouter()
 const data = ref(null)
+const hasEntries = computed(() => Boolean(data.value?.drafts.length || data.value?.items.length))
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')

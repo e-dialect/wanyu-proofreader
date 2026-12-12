@@ -220,9 +220,6 @@
   flex-wrap: nowrap;
   flex: 0 0 auto;
 }
-.work-catalog .skeleton-card {
-  min-height: 180px;
-}
 .work-catalog .project-joined-banner {
   border-color: var(--primary-line);
   background: var(--primary-light);

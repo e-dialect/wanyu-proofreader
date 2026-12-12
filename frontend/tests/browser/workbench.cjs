@@ -314,7 +314,12 @@ async function catalogFits(page) {
     })
     await page.getByRole('link', { name: '已提交', exact: true }).click()
     await queueRequested
-    await page.locator('[data-task-list-updating]').waitFor()
+    await page.getByText('正在读取本人提交记录…', { exact: true }).waitFor()
+    assert.equal(
+      await page.locator('.project-work-card').count(),
+      0,
+      'A new tab cannot reuse old actions'
+    )
     assert.equal(
       await page.getByText('还没有本人提交记录', { exact: true }).count(),
       0,
@@ -340,7 +345,7 @@ async function catalogFits(page) {
     await reviewRequested
     await page.getByRole('link', { name: '进行中', exact: true }).click()
     await page.getByRole('button', { name: '继续校对', exact: false }).waitFor()
-    assert.equal(await page.getByLabel('正在加载项目', { exact: true }).count(), 0)
+    assert.equal(await page.locator('[data-status-state="pending"]').count(), 0)
     releaseReviewed()
     await page.unroute(reviewUrl)
     await page.goto(base + '/workspace')

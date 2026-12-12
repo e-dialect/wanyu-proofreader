@@ -96,11 +96,11 @@ async function main() {
       await joined.getByText('已加入 公开体验项目', { exact: true }).waitFor()
       assert.equal(await requests.innerText(), '加入请求：3')
       await publicProject.waitFor({ state: 'detached' })
-      await page.getByText('目前没有可加入的项目', { exact: true }).waitFor()
       await page
         .getByRole('alert')
         .getByText('项目目录刷新失败，请重试。', { exact: true })
         .waitFor()
+      assert.equal(await page.getByText('目前没有可加入的项目', { exact: true }).count(), 0)
       assert.equal(await start.getAttribute('href'), '/tasks?project=public-project&view=available')
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
