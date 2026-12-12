@@ -5,7 +5,7 @@
         <h1>工作台</h1>
         <p class="workbench-introduction">你的校勘工作与项目进展</p>
       </div>
-      <div class="page-heading-actions">
+      <div class="action-row page-heading-actions">
         <RouterLink v-if="accessReady && canManage" to="/admin/todos" class="btn btn-secondary">
           全部项目待办
         </RouterLink>
@@ -170,7 +170,7 @@
       >
         <div class="section-heading">
           <h2 id="recent-projects-title">{{ canManage ? '项目进展' : '参与的项目' }}</h2>
-          <div class="workbench-inline-actions">
+          <div class="action-row workbench-inline-actions">
             <RouterLink to="/projects?view=mine">全部项目</RouterLink>
             <RouterLink v-if="auth.canCreateProjects" to="/admin/projects/new"
               ><AppIcon name="plus" />创建项目</RouterLink

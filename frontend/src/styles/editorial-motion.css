@@ -146,17 +146,21 @@ input.motion-switch:disabled {
     translate: var(--modal-offset, 0 10px);
     scale: var(--modal-scale, 0.975);
   }
-  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(-n + 6) {
+  :is(.project-card-grid, .project-import-methods, .workbench-projects)
+    > :nth-child(-n + 6 of :not(.switch-face)) {
     animation: sheet-arrive var(--motion-slow) var(--ease-out) backwards;
     animation-delay: var(--arrival-delay, 0ms);
   }
-  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(2) {
+  :is(.project-card-grid, .project-import-methods, .workbench-projects)
+    > :nth-child(2 of :not(.switch-face)) {
     --arrival-delay: 32ms;
   }
-  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(3) {
+  :is(.project-card-grid, .project-import-methods, .workbench-projects)
+    > :nth-child(3 of :not(.switch-face)) {
     --arrival-delay: 64ms;
   }
-  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(n + 4) {
+  :is(.project-card-grid, .project-import-methods, .workbench-projects)
+    > :nth-child(n + 4 of :not(.switch-face)) {
     --arrival-delay: 96ms;
   }
 

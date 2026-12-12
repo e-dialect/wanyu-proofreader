@@ -217,6 +217,8 @@ const output =
     assert.equal(Number(await divider.getAttribute('aria-valuenow')), width)
     await page.getByRole('button', { name: '系统输入 / 收起', exact: true }).click()
     await page.setViewportSize({ width: 390, height: 844 })
+    // The leaving tray still occupies the bottom row until its collapse finishes.
+    await page.locator('#project-character-tray').waitFor({ state: 'hidden' })
     const fieldNavigation = await page.getByRole('navigation', { name: '字段导航' }).boundingBox()
     const collapsedKeyboard = await toggle.boundingBox()
     assert.ok(
@@ -234,6 +236,9 @@ const output =
     )
     await page.screenshot({ path: path.join(output, 'mobile-compact-controls.png') })
     await page.getByRole('button', { name: '查看原文', exact: true }).click()
+    await page
+      .locator('.experience-workspace')
+      .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
     const source = await page.locator('.source-panel').boundingBox()
     const fieldPanel = await page.locator('.fields-panel').boundingBox()
     assert.ok(

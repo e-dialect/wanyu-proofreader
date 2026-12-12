@@ -112,6 +112,7 @@
     'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Fangji Rare Han', sans-serif;
   --font-display: 'Noto Serif SC', 'Songti SC', STSong, var(--font-rare), serif;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, var(--font-rare), monospace;
+  --disclosure-offset: 0 -4px;
   --motion-fast: 120ms;
   --motion-normal: 180ms;
   --motion-slow: 260ms;
@@ -419,80 +420,8 @@ a:hover {
   color: var(--gray-800);
 }
 
-/* Shared route navigation for directories and project sections. */
 .section-tabs {
-  display: flex;
-  gap: var(--space-1);
-  width: fit-content;
-  max-width: 100%;
   margin-bottom: var(--space-5);
-  padding: var(--space-1);
-  overflow-x: auto;
-  scrollbar-width: thin;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--glass-face);
-}
-.section-tabs a {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  min-height: var(--control-height);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
-  text-decoration: none;
-}
-.section-tabs a:hover {
-  background: var(--primary-light);
-  color: var(--primary-dark);
-}
-.section-tabs a[aria-current='page'] {
-  border-color: var(--primary-line);
-  background: var(--glass-sheen), var(--surface);
-  box-shadow: var(--shadow-control);
-  color: var(--primary-dark);
-  font-weight: 650;
-}
-.section-tabs__ink,
-.section-tabs a[aria-current='page']:not(:has(.section-tabs__ink))::after {
-  content: '';
-  position: absolute;
-  inset-inline: var(--space-3);
-  inset-block-end: 3px;
-  height: 2px;
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  transform-origin: left center;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .section-tabs a[aria-current='page']::after {
-    animation: section-underline-in var(--motion-normal) var(--ease-out);
-  }
-  @keyframes section-underline-in {
-    from {
-      transform: scaleX(0.25);
-      opacity: 0.4;
-    }
-  }
-}
-@media (forced-colors: active) {
-  .section-tabs__ink,
-  .section-tabs a[aria-current='page']::after {
-    border-block-end: 2px solid Highlight;
-  }
-}
-.section-tabs a:focus-visible {
-  outline-offset: -3px;
-}
-@media (pointer: coarse), (max-width: 768px) {
-  .section-tabs a {
-    min-height: var(--control-height-touch);
-  }
 }
 
 .motion-title {
@@ -537,7 +466,8 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.5rem 1.25rem;
+  max-inline-size: 100%;
+  padding: var(--space-2) clamp(var(--space-3), 1.5vw, var(--space-5));
   border-radius: var(--radius);
   font-family: inherit;
   justify-content: center;
@@ -923,14 +853,14 @@ summary:focus-visible {
 .capability-card--proofread {
   border-top: 3px solid var(--secondary);
 }
+.access-modes {
+  min-width: 0;
+  border: 0;
+}
 .access-mode-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-  border: 0;
-}
-.access-mode-grid > legend {
-  grid-column: 1 / -1;
+  gap: var(--space-3);
 }
 .access-mode-option {
   display: flex;
@@ -942,10 +872,8 @@ summary:focus-visible {
   background: var(--gray-50);
   cursor: pointer;
 }
-.access-mode-option.is-selected {
-  border-color: var(--primary);
+.access-mode-option:has(input:checked) {
   background: var(--primary-light);
-  box-shadow: inset 0 -3px var(--primary);
 }
 .access-mode-option input {
   margin-top: 0.2rem;
@@ -2224,6 +2152,7 @@ tr:hover td {
 /* Administrator workspace */
 .page-heading-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem;
 }
@@ -2251,11 +2180,6 @@ tr:hover td {
 }
 .admin-insights-controls {
   margin: 0 var(--space-4) var(--space-4);
-}
-.admin-quick-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 .admin-project-skeletons {
   padding: var(--space-5);
@@ -2615,29 +2539,6 @@ tr:hover td {
   color: var(--gray-500);
   font-size: 0.76rem;
 }
-.arbitration-toolbar__view {
-  display: inline-flex;
-  flex: 0 0 auto;
-  padding: 0.2rem;
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-tight);
-  background: var(--gray-50);
-}
-.arbitration-toolbar__view button {
-  padding: 0.35rem 0.55rem;
-  border: 0;
-  border-radius: var(--radius-nav);
-  background: transparent;
-  color: var(--gray-500);
-  cursor: pointer;
-  font-size: 0.72rem;
-}
-.arbitration-toolbar__view button.active {
-  background: var(--surface);
-  color: var(--primary);
-  box-shadow: 0 1px 3px var(--ink-glow-tight);
-  font-weight: 700;
-}
 .bulk-source-actions {
   display: flex;
   align-items: center;
@@ -2862,10 +2763,6 @@ tr:hover td {
   }
   .admin-workspace-summary {
     grid-template-columns: 1fr;
-  }
-  .admin-quick-filters .btn {
-    flex: 1;
-    justify-content: center;
   }
   .project-status-actions {
     grid-template-columns: 1fr 1fr;

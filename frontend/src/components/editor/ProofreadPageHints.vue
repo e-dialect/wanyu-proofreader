@@ -58,46 +58,48 @@
         }}
       </button>
     </div>
-    <ul
-      v-show="visibleHints.length"
-      id="proofread-finding-list"
-      class="field-hint-list"
-      :class="{ 'field-hint-list--compact': compact }"
-    >
-      <li v-for="hint in visibleHints" :key="hint.key">
-        <div :data-finding-id="!compact ? hint.id || undefined : undefined">
-          <span class="field-hint-chip" :class="{ 'field-hint-chip--strong': hint.highlight }">
-            <b aria-hidden="true">疑</b>{{ hintKindLabel(hint.kind) }}
-          </span>
-          <strong>{{ hint.field || '整条' }}</strong>
-          <span v-if="compact" class="text-sm text-muted">
-            {{ Object.hasOwn(reviews, hint.id) ? '已核对' : '待核对' }}
-          </span>
-          <p v-if="!compact">{{ hint.text }}</p>
-          <p v-if="!compact && hint.inputStatus === 'different_input'" class="text-sm text-muted">
-            导入文本已变化，请按字段对照原文。
-          </p>
-        </div>
-        <div class="proofread-findings__actions">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            :data-locate-finding="hint.id || undefined"
-            @click="emit('locate', hint)"
-          >
-            {{ compact ? '查看证据' : '定位原文' }}
-          </button>
-          <button
-            v-if="!compact && hint.id && canReport"
-            type="button"
-            class="btn btn-quiet btn-sm"
-            @click="emit('report', hint)"
-          >
-            报告问题
-          </button>
-        </div>
-      </li>
-    </ul>
+    <AppExpandTransition v-for="group in hintGroups" :key="group.id">
+      <ul
+        v-if="group.items.length && (group.id === 'preview' || expanded)"
+        :id="group.id === 'more' ? 'proofread-finding-list' : undefined"
+        class="field-hint-list"
+        :class="{ 'field-hint-list--compact': compact }"
+      >
+        <li v-for="hint in group.items" :key="hint.key">
+          <div :data-finding-id="!compact ? hint.id || undefined : undefined">
+            <span class="field-hint-chip" :class="{ 'field-hint-chip--strong': hint.highlight }">
+              <b aria-hidden="true">疑</b>{{ hintKindLabel(hint.kind) }}
+            </span>
+            <strong>{{ hint.field || '整条' }}</strong>
+            <span v-if="compact" class="text-sm text-muted">
+              {{ Object.hasOwn(reviews, hint.id) ? '已核对' : '待核对' }}
+            </span>
+            <p v-if="!compact">{{ hint.text }}</p>
+            <p v-if="!compact && hint.inputStatus === 'different_input'" class="text-sm text-muted">
+              导入文本已变化，请按字段对照原文。
+            </p>
+          </div>
+          <div class="proofread-findings__actions">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              :data-locate-finding="hint.id || undefined"
+              @click="emit('locate', hint)"
+            >
+              {{ compact ? '查看证据' : '定位原文' }}
+            </button>
+            <button
+              v-if="!compact && hint.id && canReport"
+              type="button"
+              class="btn btn-quiet btn-sm"
+              @click="emit('report', hint)"
+            >
+              报告问题
+            </button>
+          </div>
+        </li>
+      </ul>
+    </AppExpandTransition>
   </section>
   <p v-if="findingsTruncated" class="field-hint-truncated text-sm text-muted" role="status">
     本条疑点超出读取上限，请继续逐字段核对原文。
@@ -108,6 +110,7 @@
 </template>
 
 <script setup>
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import { computed, ref } from 'vue'
 import { HINT_DISPLAY_LIMIT, hintKindLabel } from '@/lib/fieldHints'
 
@@ -129,9 +132,14 @@ const overflow = computed(() => props.hints.length - HINT_DISPLAY_LIMIT)
 const pendingCount = computed(
   () => props.hints.filter((hint) => !Object.hasOwn(props.reviews, hint.id)).length
 )
-const visibleHints = computed(() =>
-  expanded.value ? props.hints : props.compact ? [] : props.hints.slice(0, HINT_DISPLAY_LIMIT)
-)
+// Keep the preview in place while the remaining rows open or close.
+const hintGroups = computed(() => {
+  const limit = props.compact ? 0 : HINT_DISPLAY_LIMIT
+  return [
+    { id: 'preview', items: props.hints.slice(0, limit) },
+    { id: 'more', items: props.hints.slice(limit) }
+  ]
+})
 </script>
 
 <style scoped>

@@ -28,7 +28,13 @@
       :project-id="projectId"
       :active="view === 'policy' ? 'settings' : view === 'export' ? 'delivery' : 'work'"
     />
-    <nav v-if="['problems', 'review'].includes(view)" class="project-subnav" aria-label="校勘待办">
+    <AppSwitchGroup
+      :active="view"
+      panel="#fidelity-panel"
+      v-if="['problems', 'review'].includes(view)"
+      class="project-subnav"
+      aria-label="校勘待办"
+    >
       <RouterLink
         :to="{ query: { view: 'problems' } }"
         :class="{ 'is-active': view === 'problems' }"
@@ -41,7 +47,7 @@
         :aria-current="view === 'review' ? 'page' : undefined"
         >来源复核</RouterLink
       >
-    </nav>
+    </AppSwitchGroup>
     <template v-if="view === 'policy'">
       <p class="mb-4">
         <RouterLink :to="`/admin/projects/${projectId}/settings?view=rules`"
@@ -51,7 +57,7 @@
       <ProjectVerificationPolicy :project-id="projectId" />
     </template>
     <ProjectProcessExport v-else-if="view === 'export'" :project-id="projectId" />
-    <template v-else>
+    <div v-else id="fidelity-panel">
       <AppStatusPanel v-if="loading && !loaded" state="pending" message="正在加载待办…" />
       <AppStatusPanel
         v-if="loadError"
@@ -131,8 +137,9 @@
                 >
                   <strong>{{
                     issue.cause || reportsFor(issue.id)[0]?.description || '待确认问题'
-                  }}</strong
-                  ><span>{{ PROBLEM_STATES[issue.status] }} · {{ issue.report_count }} 份报告</span>
+                  }}</strong><span
+                    >{{ PROBLEM_STATES[issue.status] }} · {{ issue.report_count }} 份报告</span
+                  >
                 </button>
               </li>
             </ul>
@@ -303,7 +310,7 @@
           </li>
         </ul>
       </section>
-    </template>
+    </div>
     <AppModal
       :open="Boolean(emptyTarget)"
       title-id="empty-source-title"
@@ -336,6 +343,7 @@
   </main>
 </template>
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppModal from '@/components/AppModal.vue'

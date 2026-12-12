@@ -50,35 +50,29 @@
               required
             />
           </AppField>
-          <fieldset class="access-mode-grid mb-4">
-            <legend class="form-label">访问方式</legend>
-            <label
-              v-for="mode in accessModes"
-              :key="mode.value"
-              class="access-mode-option"
-              :class="{ 'is-selected': form.accessMode === mode.value }"
-            >
-              <input v-model="form.accessMode" type="radio" :value="mode.value" />
-              <span
-                ><strong>{{ mode.label }}</strong
-                ><small>{{ mode.description }}</small></span
-              >
-            </label>
-          </fieldset>
-          <div v-if="form.accessMode === 'password'" class="form-group">
-            <label for="new-project-password" class="form-label">项目口令</label>
-            <input
-              id="new-project-password"
-              v-model="form.password"
-              type="password"
-              class="form-control"
-              minlength="8"
-              maxlength="72"
-              required
-              autocomplete="new-password"
-              placeholder="至少 8 个字符，UTF-8 编码最多 72 字节"
-            />
-          </div>
+          <ProjectAccessModes
+            v-model="form.accessMode"
+            :modes="accessModes"
+            label="访问方式"
+            class="mb-4"
+          />
+          <AppExpandTransition>
+            <div v-show="form.accessMode === 'password'" class="form-group">
+              <label for="new-project-password" class="form-label">项目口令</label>
+              <input
+                id="new-project-password"
+                v-model="form.password"
+                type="password"
+                :disabled="form.accessMode !== 'password'"
+                class="form-control"
+                minlength="8"
+                maxlength="72"
+                required
+                autocomplete="new-password"
+                placeholder="至少 8 个字符，UTF-8 编码最多 72 字节"
+              />
+            </div>
+          </AppExpandTransition>
           <AppField
             ><template #label>项目简介</template>
             <textarea
@@ -96,7 +90,7 @@
           }}
         </div>
 
-        <div class="flex gap-3">
+        <div class="action-row">
           <button type="submit" class="btn btn-primary" :disabled="loading">
             {{
               loading
@@ -120,6 +114,8 @@
 </template>
 
 <script setup>
+import ProjectAccessModes from '@/components/admin/project/ProjectAccessModes.vue'
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import AppField from '@/components/AppField.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'

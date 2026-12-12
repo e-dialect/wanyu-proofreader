@@ -10,19 +10,24 @@
       <p>用 3 条虚构材料和 3 页原文，演练管理员与两位校对者之间的交接。</p>
     </header>
 
-    <div class="practice-roles" role="group" aria-label="选择练习角色">
+    <AppSwitchGroup
+      :active="role"
+      panel=".practice-checklist"
+      as="div"
+      class="practice-roles"
+      aria-label="选择练习角色"
+    >
       <button
         v-for="item in roles"
         :key="item.id"
         class="btn"
-        :class="role === item.id ? 'btn-primary' : 'btn-secondary'"
         type="button"
         :aria-pressed="role === item.id"
         @click="changeContext({ role: item.id, step: null })"
       >
         {{ item.label }}
       </button>
-    </div>
+    </AppSwitchGroup>
 
     <div class="practice-scope">
       <div>
@@ -63,7 +68,7 @@
 
     <details class="practice-materials">
       <summary>下载虚构练习材料</summary>
-      <div class="practice-downloads" aria-label="完整练习材料">
+      <div class="action-row practice-downloads" aria-label="完整练习材料">
         <a href="/examples/review-bundle-practice-v1.zip" download class="btn btn-secondary">
           完整练习包（3 条）
         </a>
@@ -96,56 +101,58 @@
             <span v-if="step.id === stepId" class="practice-current-label">当前查看</span>
             <AppIcon v-else name="chevron" />
           </button>
-          <div
-            v-show="step.id === stepId"
-            :id="`practice-step-${step.id}`"
-            class="practice-step-content"
-          >
-            <p>{{ step.detail }}</p>
-            <details v-if="step.id === 'register'" class="practice-technical">
-              <summary>核对来源标识</summary>
-              <p>练习包的来源标识为 <code>practice-wanyu-reviewbundle-v1</code>。</p>
-            </details>
-            <dl v-if="stepFacts.length && project" class="practice-facts" aria-label="项目记录">
-              <div v-for="item in stepFacts" :key="item.key">
-                <dt>{{ item.label }}</dt>
-                <dd>{{ item.value }}</dd>
+          <AppExpandTransition>
+            <div
+              v-show="step.id === stepId"
+              :id="`practice-step-${step.id}`"
+              class="practice-step-content"
+            >
+              <p>{{ step.detail }}</p>
+              <details v-if="step.id === 'register'" class="practice-technical">
+                <summary>核对来源标识</summary>
+                <p>练习包的来源标识为 <code>practice-wanyu-reviewbundle-v1</code>。</p>
+              </details>
+              <dl v-if="stepFacts.length && project" class="practice-facts" aria-label="项目记录">
+                <div v-for="item in stepFacts" :key="item.key">
+                  <dt>{{ item.label }}</dt>
+                  <dd>{{ item.value }}</dd>
+                </div>
+              </dl>
+              <p v-if="project && factsPending" class="text-sm text-muted" role="status">
+                正在读取项目记录…
+              </p>
+              <p v-else-if="project && factsError" class="text-sm" role="alert">
+                项目记录未更新。
+                <AppButton variant="ghost" size="sm" @click="refreshFacts">重新读取</AppButton>
+              </p>
+              <div class="action-row practice-step-actions">
+                <RouterLink v-if="step.target" :to="step.target" class="btn btn-primary btn-sm">
+                  {{ step.link }} <AppIcon name="arrow" />
+                </RouterLink>
+                <AppButton
+                  v-if="step.id === 'coordinate' && project"
+                  variant="secondary"
+                  size="sm"
+                  @click="copyProofreaderLink"
+                  >复制校对者练习链接</AppButton
+                >
+                <button v-if="nextStep" class="practice-link" type="button" @click="goToNextStep">
+                  查看下一步
+                </button>
               </div>
-            </dl>
-            <p v-if="project && factsPending" class="text-sm text-muted" role="status">
-              正在读取项目记录…
-            </p>
-            <p v-else-if="project && factsError" class="text-sm" role="alert">
-              项目记录未更新。
-              <AppButton variant="ghost" size="sm" @click="refreshFacts">重新读取</AppButton>
-            </p>
-            <div class="practice-step-actions">
-              <RouterLink v-if="step.target" :to="step.target" class="btn btn-primary btn-sm">
-                {{ step.link }} <AppIcon name="arrow" />
-              </RouterLink>
-              <AppButton
-                v-if="step.id === 'coordinate' && project"
-                variant="secondary"
-                size="sm"
-                @click="copyProofreaderLink"
-                >复制校对者练习链接</AppButton
-              >
-              <button v-if="nextStep" class="practice-link" type="button" @click="goToNextStep">
-                查看下一步
-              </button>
+              <p v-if="step.id === 'coordinate' && shareMessage" class="text-sm" role="status">
+                {{ shareMessage }}
+              </p>
+              <input
+                v-if="step.id === 'coordinate' && shareUrl"
+                :value="shareUrl"
+                class="form-control practice-share-url"
+                aria-label="校对者练习链接"
+                readonly
+                @focus="$event.target.select()"
+              />
             </div>
-            <p v-if="step.id === 'coordinate' && shareMessage" class="text-sm" role="status">
-              {{ shareMessage }}
-            </p>
-            <input
-              v-if="step.id === 'coordinate' && shareUrl"
-              :value="shareUrl"
-              class="form-control practice-share-url"
-              aria-label="校对者练习链接"
-              readonly
-              @focus="$event.target.select()"
-            />
-          </div>
+          </AppExpandTransition>
         </li>
       </ol>
     </nav>
@@ -163,6 +170,8 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppButton from '@/components/AppButton.vue'

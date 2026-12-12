@@ -1,11 +1,12 @@
 .project-subnav {
+  margin-bottom: var(--space-5);
+}
+.project-subnav:not(.switch-group) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-bottom: var(--space-5);
 }
-.project-subnav a,
-.project-subnav button {
+.project-subnav:not(.switch-group) :is(a, button) {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -17,12 +18,12 @@
   font: inherit;
   cursor: pointer;
 }
-.project-subnav .is-active {
+.project-subnav:not(.switch-group) .is-active {
   background: var(--primary-light);
   color: var(--primary);
   font-weight: 650;
 }
-.project-subnav a:hover {
+.project-subnav:not(.switch-group) a:hover {
   text-decoration: none;
   background: var(--gray-100);
 }
@@ -74,6 +75,9 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-5);
+  /* Keep the previous marker position inside the grid during a resize. */
+  overflow: clip;
+  overflow-clip-margin: var(--space-2);
 }
 .project-import-method {
   position: relative;
@@ -214,19 +218,14 @@
   gap: var(--space-5);
   align-items: start;
 }
-.project-settings-nav {
+.project-settings-nav.switch-group {
   display: grid;
-  gap: var(--space-1);
+  width: 100%;
 }
 .project-settings-nav a {
   padding: var(--space-3);
   color: var(--ink-muted);
   border-radius: var(--radius-sm);
-}
-.project-settings-nav a.is-active {
-  color: var(--primary);
-  background: var(--primary-light);
-  font-weight: 650;
 }
 .project-settings-content {
   min-width: 0;
@@ -365,7 +364,7 @@
   .project-issue-layout {
     grid-template-columns: 1fr;
   }
-  .project-settings-nav {
+  .project-settings-nav.switch-group {
     display: flex;
     overflow-x: auto;
   }

@@ -16,7 +16,13 @@
       </div>
     </header>
 
-    <nav class="practice-lessons" aria-label="练习条目">
+    <AppSwitchGroup
+      :active="state.index"
+      appearance="cards"
+      panel=".practice-task"
+      class="practice-lessons"
+      aria-label="练习条目"
+    >
       <button
         v-for="(item, i) in practiceLessons"
         :key="item.page"
@@ -30,7 +36,7 @@
           state.submitted[i] ? '已提交 · 可回看' : state.claimed[i] ? '进行中' : '可领取'
         }}</span>
       </button>
-    </nav>
+    </AppSwitchGroup>
     <section :key="lesson.page" class="practice-task" aria-labelledby="practice-task-title">
       <header class="practice-instruction">
         <div>
@@ -175,6 +181,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppButton from '@/components/AppButton.vue'

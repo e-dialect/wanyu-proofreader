@@ -24,7 +24,7 @@ router.afterEach(async (to, from, failure) => {
   await nextTick()
   if (router.currentRoute.value !== to) return
   const landmark = moveFocus ? focusMainLandmark() : document.getElementById('main-content')
-  if (motion) animateRouteEntry(landmark, motion)
+  if (motion) animateRouteEntry(landmark, motion, to)
 })
 
 async function mountApplication() {

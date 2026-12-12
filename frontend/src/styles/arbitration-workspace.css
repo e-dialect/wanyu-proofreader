@@ -72,11 +72,6 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-.arbitration-studio .arbitration-toolbar__view {
-  background: transparent;
-  border: 0;
-  padding: 0;
-}
 .arbitration-studio .arbitration-toolbar__view button {
   min-height: var(--control-height-sm);
   font-size: var(--text-xs);
