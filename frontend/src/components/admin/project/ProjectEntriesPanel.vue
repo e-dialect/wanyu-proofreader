@@ -7,7 +7,8 @@
           <span v-if="hasLoadedPageStats"
             >项目共 <strong>{{ pageStats.total }}</strong> 条</span
           >
-          <span v-else>项目总数暂不可用</span>
+          <span v-else-if="pageStatsError">项目总数暂不可用</span>
+          <span v-else>项目总数 —</span>
           <span
             >项目校对完成
             <strong>{{ hasLoadedPageStats ? pageStats.approved : '—' }}</strong><template
@@ -26,7 +27,7 @@
             >项目待仲裁
             <strong>{{ hasLoadedPageStats ? pageStats.arbitration : '—' }}</strong></span
           >
-          <span v-if="hasActiveListFilter && hasLoadedPages"
+          <span v-if="hasActiveListFilter && hasLoadedPages && !loadingPages && !pagesError"
             >当前条件 {{ totalFilteredItems }} 条</span
           >
         </p>
@@ -233,25 +234,18 @@
         </div>
       </div>
     </AppExpandTransition>
-    <div v-if="loadingPages && hasLoadedPages" class="admin-entry-updating" role="status">
+    <div v-if="loadingPages && filteredPages.length" class="admin-entry-updating" role="status">
       正在更新条目，当前内容仍可查看。
     </div>
     <div v-if="pagesError" class="alert alert-error" role="alert">
       {{ pagesError }}
       <AppButton variant="secondary" size="sm" @click="loadPages">重新加载</AppButton>
     </div>
-    <div
-      v-if="loadingPages && !hasLoadedPages"
-      class="admin-entry-skeleton"
-      aria-label="正在加载条目"
-    >
-      <div
-        v-for="index in 4"
-        :key="index"
-        class="skeleton-card skeleton-line"
-        aria-hidden="true"
-      ></div>
-    </div>
+    <AppStatusPanel
+      v-if="loadingPages && !filteredPages.length"
+      state="pending"
+      message="正在加载条目…"
+    />
     <div
       v-else-if="
         hasLoadedPages &&
@@ -275,7 +269,10 @@
         {{ importJob ? '清除其他筛选' : '清除筛选' }}
       </AppButton>
     </div>
-    <div v-else-if="hasLoadedPages" :class="{ 'admin-entry-results--updating': loadingPages }">
+    <div
+      v-else-if="filteredPages.length"
+      :class="{ 'admin-entry-results--updating': loadingPages }"
+    >
       <AppDataTable
         label="项目条目表"
         table-class="entry-experience-table"
@@ -509,6 +506,7 @@
 <script setup>
 import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import '@/entry-list-experience.css'
+import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDisclosure from '@/components/AppDisclosure.vue'
 import AppDropdown from '@/components/AppDropdown.vue'

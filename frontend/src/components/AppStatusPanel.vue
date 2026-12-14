@@ -4,14 +4,10 @@
     class="app-status-panel"
     :data-status-state="state"
     :role="presentation.role"
-    :aria-label="state === 'pending' ? presentation.message : undefined"
   >
     <template v-if="state === 'pending'">
-      <div class="skeleton-card app-status-skeleton" aria-hidden="true">
-        <span class="skeleton-line skeleton-line--short"></span>
-        <span class="skeleton-line app-status-line"></span>
-      </div>
-      <span class="sr-only">{{ presentation.message }}</span>
+      <span class="app-status-skeleton" aria-hidden="true"></span>
+      <span>{{ presentation.message }}</span>
     </template>
     <template v-else>
       <AppIcon
@@ -85,10 +81,37 @@ const presentation = computed(() => statusPresentation(props.state, props.reason
   flex-shrink: 0;
   align-self: center;
 }
-.app-status-skeleton {
-  padding: var(--space-4);
+.app-status-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
-.app-status-line {
-  margin-top: var(--space-2);
+.app-status-skeleton {
+  display: grid;
+  gap: var(--space-1);
+  flex: 0 0 2rem;
+}
+.app-status-skeleton::before,
+.app-status-skeleton::after {
+  content: '';
+  border-radius: var(--radius-pill);
+  height: var(--space-1);
+  background: var(--line);
+}
+.app-status-skeleton::after {
+  width: 60%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-status-skeleton {
+    animation: skeleton-pulse 1.65s ease-in-out infinite alternate;
+  }
+}
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.5;
+  }
 }
 </style>

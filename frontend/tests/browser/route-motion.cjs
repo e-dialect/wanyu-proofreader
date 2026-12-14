@@ -29,6 +29,23 @@ async function checkLoginMethods(page) {
     assert.equal(await page.locator('#login-account').inputValue(), 'motion-fixture')
     assert.equal(await page.locator('#login-password').inputValue(), '')
   }
+  // Reversing part-way through travel should pick up the face where it was painted.
+  const delta = await page.locator('.auth-methods').evaluate(async (group) => {
+    const [first, second] = group.querySelectorAll('button')
+    const marker = group.querySelector('.switch-face')
+    for (const animation of marker.getAnimations()) animation.finish()
+    async function freeze(button, progress) {
+      button.click()
+      await Promise.resolve()
+      const slide = marker.getAnimations().find((animation) => animation.id === 'switch-selection')
+      slide.pause()
+      slide.currentTime = slide.effect.getTiming().duration * progress
+      return marker.getBoundingClientRect().left
+    }
+    const midway = await freeze(second, 0.5)
+    return Math.abs(midway - (await freeze(first, 0)))
+  })
+  assert.ok(delta < 1, 'reversing a selection keeps the painted position')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const count = await page.evaluate(() => window.routeEntries.length)
   await external.click()
@@ -135,15 +152,50 @@ async function checkTaskTabs(page) {
     await tabs.getByRole('link', { name: label }).click()
     await tabs.locator('[aria-current="page"]').filter({ hasText: label }).waitFor()
     assert.equal(await tabs.locator('[aria-current="page"]').count(), 1)
+    await checkSelectionBounds(page, '.task-view-tabs')
   }
   await page.goBack()
   await page.getByRole('heading', { name: '我的问题与草稿' }).waitFor()
+  const empty = page.getByText('还没有服务端草稿或问题报告', { exact: true })
+  await empty.waitFor()
+  const problems = Promise.withResolvers()
+  await page.route(
+    '**/api/fangji/my-problems',
+    async (request) => {
+      await problems.promise
+      await request.fulfill({ json: { drafts: [{ id: 'draft1', page_number: 3 }], items: [] } })
+    },
+    { times: 1 }
+  )
+  await page.getByRole('button', { name: '刷新问题与草稿' }).click()
+  await page.getByText('正在读取问题与草稿…', { exact: true }).waitFor()
+  assert.equal(await empty.count(), 0)
+  problems.resolve()
+  await page.getByRole('button', { name: '恢复任务' }).waitFor()
+  assert.equal(await page.getByRole('heading', { name: '我的问题', exact: true }).count(), 0)
   assert.deepEqual(await page.evaluate(() => window.taskSlides), [1, 1, 1, -1])
   assert.equal(await page.evaluate(() => window.taskSelectionSlides.length), 4)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await tabs.getByRole('link', { name: '进行中' }).click()
   await page.getByRole('heading', { name: '继续校对' }).waitFor()
   assert.equal(await page.evaluate(() => window.taskSlides.length), 4)
+}
+
+async function checkMeasuredSelection(browser) {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    // Exercise the measured path on a browser with native anchor support.
+    const supports = CSS.supports.bind(CSS)
+    CSS.supports = (...args) => !String(args[0]).startsWith('anchor-scope:') && supports(...args)
+  })
+  await page.goto(process.env.REVIEW_BASE_URL + '/learn/first-project')
+  const group = page.locator('.practice-lessons')
+  await group.getByRole('button').last().click()
+  await checkSelectionBounds(page, '.practice-lessons')
+  assert.ok(await group.locator('.switch-face').evaluate((el) => el.style.width))
+  await page.setViewportSize({ width: 320, height: 740 })
+  await checkSelectionBounds(page, '.practice-lessons')
+  await page.close()
 }
 
 async function checkAccessModeCards(page) {
@@ -227,6 +279,7 @@ async function checkProjectPdfFullscreen(page) {
   await methods.getByRole('button', { name: /导入结构化文本/ }).click()
   await page.waitForURL('**/*method=csv*')
   await checkSelectionBounds(page, '.project-import-methods')
+  await checkSelectionBounds(page, '.project-workspace-nav')
   await methods.getByRole('button', { name: /来源 PDF/ }).click()
   await page.waitForURL('**/*method=pdf*')
   await checkSelectionBounds(page, '.project-import-methods')
@@ -494,6 +547,7 @@ async function main() {
     console.log('PASS: route entry, landmark focus, mouse hover/reset, reduced motion and touch')
 
     await checkProjectPdfFullscreen(await browser.newPage({ reducedMotion: 'no-preference' }))
+    await checkMeasuredSelection(browser)
   } finally {
     await browser.close()
   }

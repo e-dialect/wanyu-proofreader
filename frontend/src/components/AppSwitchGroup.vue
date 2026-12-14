@@ -61,7 +61,7 @@ function sync() {
   )
   const sameItems = items.length === controls.length && items.every((el, i) => el === controls[i])
   if (sameItems && previousValue === props.active && selected === next) return
-  if (!sameItems) {
+  if (observer && !sameItems) {
     observer.disconnect()
     observer.observe(group.value)
     for (const el of items) observer.observe(el)
@@ -74,13 +74,19 @@ function sync() {
     index >= 0 &&
     previousIndex !== index &&
     (prior || previousValue !== props.active)
+  // Capture the painted face before retargeting the anchor, including mid-slide reversals.
   const origin = changed && (prior?.box || visibleBox(marker))
+  if (!observer && selected !== next) {
+    selected?.removeAttribute('data-switch-anchor')
+    next?.setAttribute('data-switch-anchor', '')
+  }
   controls = items
   selected = next
   previousValue = props.active
   marker.dataset.choiceIndex = index
   if (changed) marker.getAnimations().forEach((animation) => animation.cancel())
-  position()
+  if (observer) position()
+  else marker.hidden = !selected
   // Reveal the selected control within a narrow strip without moving the document.
   const strip = group.value
   if (selected && strip.scrollWidth > strip.clientWidth) {
@@ -100,7 +106,11 @@ function sync() {
   }
 }
 onMounted(() => {
-  observer = new ResizeObserver(position)
+  if (CSS.supports('anchor-scope: --choice') && CSS.supports('width: anchor-size(width)')) {
+    face.value.setAttribute('data-anchored', '')
+  } else {
+    observer = new ResizeObserver(position)
+  }
   sync()
 })
 onUpdated(sync)
