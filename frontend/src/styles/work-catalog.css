@@ -245,12 +245,6 @@
 .work-catalog .admin-quick-filters {
   gap: var(--space-1);
 }
-.work-catalog .admin-quick-filters .app-button[aria-pressed='true'] {
-  background: var(--primary-light);
-  color: var(--primary-dark);
-  border-color: var(--primary-line);
-  font-weight: 600;
-}
 .work-catalog .admin-project-table {
   background: var(--surface);
 }

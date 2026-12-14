@@ -133,102 +133,106 @@
         >清除</AppButton
       >
     </div>
-    <div
-      v-if="showAdvanced"
-      id="entry-list-filters"
-      class="entry-list-filters"
-      aria-label="更多条目筛选"
-    >
-      <div v-if="qualitySummary" class="entry-quality-summary" aria-label="项目质量状态汇总">
-        <span>质量状态</span>
-        <span
-          v-for="row in qualitySummaryRows"
-          :key="row.state"
-          :class="qualityStateBadgeClass(row.state)"
-          :title="QUALITY_STATE_HINTS[row.state] || '取值表外的状态，见迁移与代码的差异'"
-          >{{ row.label }} · {{ row.count }}</span
-        >
-        <span>共 {{ qualitySummary.total }} 条</span>
+    <AppExpandTransition>
+      <div
+        v-if="showAdvanced"
+        id="entry-list-filters"
+        class="entry-list-filters"
+        aria-label="更多条目筛选"
+      >
+        <div v-if="qualitySummary" class="entry-quality-summary" aria-label="项目质量状态汇总">
+          <span>质量状态</span>
+          <span
+            v-for="row in qualitySummaryRows"
+            :key="row.state"
+            :class="qualityStateBadgeClass(row.state)"
+            :title="QUALITY_STATE_HINTS[row.state] || '取值表外的状态，见迁移与代码的差异'"
+            >{{ row.label }} · {{ row.count }}</span
+          >
+          <span>共 {{ qualitySummary.total }} 条</span>
+        </div>
+        <div class="entry-list-filter-fields">
+          <AppField label="质量状态"
+            ><AppSelect
+              v-model="selectedQualityState"
+              :options="entryQualityOptions"
+              aria-label="质量状态"
+              @update:model-value="queueListQuery"
+          /></AppField>
+          <AppField label="PDF 起始页"
+            ><input
+              v-model="minPdfPage"
+              type="number"
+              min="1"
+              class="form-control"
+              @input="queueListQuery"
+          /></AppField>
+          <AppField label="PDF 结束页"
+            ><input
+              v-model="maxPdfPage"
+              type="number"
+              min="1"
+              class="form-control"
+              @input="queueListQuery"
+          /></AppField>
+          <AppField label="每页显示"
+            ><AppSelect
+              :model-value="String(listPageSize)"
+              :options="entryPageSizes"
+              aria-label="每页显示"
+              @update:model-value="changePageSize"
+          /></AppField>
+        </div>
       </div>
-      <div class="entry-list-filter-fields">
-        <AppField label="质量状态"
-          ><AppSelect
-            v-model="selectedQualityState"
-            :options="entryQualityOptions"
-            aria-label="质量状态"
-            @update:model-value="queueListQuery"
-        /></AppField>
-        <AppField label="PDF 起始页"
-          ><input
-            v-model="minPdfPage"
-            type="number"
-            min="1"
+    </AppExpandTransition>
+    <AppExpandTransition>
+      <div v-if="batchMode && !importJob" class="entry-list-batch" aria-label="批量条目操作">
+        <div class="entry-batch-heading">
+          <strong>{{
+            selectedPendingIds.length ? `已选 ${selectedPendingIds.length} 条` : '选择待校对条目'
+          }}</strong>
+          <span>仅待校对条目可批量调整；范围按完整列表条号计算。</span>
+        </div>
+        <div class="entry-batch-selection">
+          <input
+            v-model.trim="rangeSelectInput"
             class="form-control"
-            @input="queueListQuery"
-        /></AppField>
-        <AppField label="PDF 结束页"
-          ><input
-            v-model="maxPdfPage"
-            type="number"
-            min="1"
-            class="form-control"
-            @input="queueListQuery"
-        /></AppField>
-        <AppField label="每页显示"
-          ><AppSelect
-            :model-value="String(listPageSize)"
-            :options="entryPageSizes"
-            aria-label="每页显示"
-            @update:model-value="changePageSize"
-        /></AppField>
+            placeholder="条号，如 1-33 或 1,3,5-8"
+            aria-label="按完整列表范围选择条目"
+            :disabled="mutatingRows"
+          />
+          <AppButton
+            variant="secondary"
+            size="sm"
+            :disabled="mutatingRows || !rangeSelectInput"
+            @click="selectByRange"
+            >范围选中</AppButton
+          >
+          <AppButton
+            variant="ghost"
+            size="sm"
+            :disabled="mutatingRows || !hasLoadedPageStats || pageStats.unstarted === 0"
+            @click="toggleSelectAllPending"
+            >{{ allPendingSelected ? '取消全选待校对' : '全选待校对' }}</AppButton
+          >
+        </div>
+        <div v-if="selectedPendingIds.length" class="entry-batch-actions">
+          <AppButton variant="ghost" size="sm" :disabled="mutatingRows" @click="clearSelection"
+            >取消选择</AppButton
+          >
+          <AppButton
+            variant="secondary"
+            size="sm"
+            :loading="mutatingRows"
+            @click="moveSelectedRowsDown"
+            >批量下移所选</AppButton
+          >
+          <AppButton variant="danger" size="sm" :disabled="mutatingRows" @click="deleteSelectedRows"
+            >批量删除所选</AppButton
+          >
+        </div>
       </div>
-    </div>
-    <div v-if="batchMode && !importJob" class="entry-list-batch" aria-label="批量条目操作">
-      <div class="entry-batch-heading">
-        <strong>{{
-          selectedPendingIds.length ? `已选 ${selectedPendingIds.length} 条` : '选择待校对条目'
-        }}</strong>
-        <span>仅待校对条目可批量调整；范围按完整列表条号计算。</span>
-      </div>
-      <div class="entry-batch-selection">
-        <input
-          v-model.trim="rangeSelectInput"
-          class="form-control"
-          placeholder="条号，如 1-33 或 1,3,5-8"
-          aria-label="按完整列表范围选择条目"
-          :disabled="mutatingRows"
-        />
-        <AppButton
-          variant="secondary"
-          size="sm"
-          :disabled="mutatingRows || !rangeSelectInput"
-          @click="selectByRange"
-          >范围选中</AppButton
-        >
-        <AppButton
-          variant="ghost"
-          size="sm"
-          :disabled="mutatingRows || !hasLoadedPageStats || pageStats.unstarted === 0"
-          @click="toggleSelectAllPending"
-          >{{ allPendingSelected ? '取消全选待校对' : '全选待校对' }}</AppButton
-        >
-      </div>
-      <div v-if="selectedPendingIds.length" class="entry-batch-actions">
-        <AppButton variant="ghost" size="sm" :disabled="mutatingRows" @click="clearSelection"
-          >取消选择</AppButton
-        >
-        <AppButton
-          variant="secondary"
-          size="sm"
-          :loading="mutatingRows"
-          @click="moveSelectedRowsDown"
-          >批量下移所选</AppButton
-        >
-        <AppButton variant="danger" size="sm" :disabled="mutatingRows" @click="deleteSelectedRows"
-          >批量删除所选</AppButton
-        >
-      </div>
-    </div>
+    </AppExpandTransition>
     <div v-if="loadingPages && hasLoadedPages" class="admin-entry-updating" role="status">
       正在更新条目，当前内容仍可查看。
     </div>
@@ -503,6 +507,7 @@
 </template>
 
 <script setup>
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import '@/entry-list-experience.css'
 import AppButton from '@/components/AppButton.vue'
 import AppDisclosure from '@/components/AppDisclosure.vue'

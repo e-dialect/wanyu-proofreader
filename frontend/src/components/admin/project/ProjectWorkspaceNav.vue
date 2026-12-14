@@ -1,5 +1,11 @@
 <template>
-  <nav class="project-workspace-nav section-tabs" aria-label="项目工作区">
+  <AppSwitchGroup
+    :active="active"
+    :shared-key="'workspace-' + projectId"
+    panel="[data-workspace-panel]"
+    class="project-workspace-nav section-tabs"
+    aria-label="项目工作区"
+  >
     <RouterLink
       v-for="item in items"
       :key="item.key"
@@ -7,15 +13,9 @@
       :aria-current="active === item.key ? 'page' : undefined"
       :class="{ 'is-active': active === item.key }"
     >
-      {{ item.label
-      }}<span
-        v-if="active === item.key"
-        v-shared-element="'ink-workspace-' + projectId"
-        class="section-tabs__ink"
-        aria-hidden="true"
-      ></span>
+      {{ item.label }}
     </RouterLink>
-  </nav>
+  </AppSwitchGroup>
   <RouterLink
     v-if="practiceContext"
     :to="practiceGuideTarget(practiceContext)"
@@ -25,7 +25,7 @@
   </RouterLink>
 </template>
 <script setup>
-import { vSharedElement } from '@/lib/sharedMotion'
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { computed, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'

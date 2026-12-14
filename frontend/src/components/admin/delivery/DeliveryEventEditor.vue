@@ -87,7 +87,7 @@
           </select></label
         >
       </fieldset>
-      <div class="delivery-form-actions">
+      <div class="action-row delivery-form-actions">
         <AppButton type="submit" variant="primary" :loading="busy" loading-label="正在保存…"
           >保存凭据</AppButton
         ><AppButton type="button" :disabled="busy" @click="emit('cancel')"> 取消 </AppButton>

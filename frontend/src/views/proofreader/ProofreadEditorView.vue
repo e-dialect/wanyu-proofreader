@@ -103,19 +103,21 @@
           @next="nextFinding"
           @retry="loadFindings(page.id)"
         />
-        <div
-          v-if="selectedFinding && !selectedFinding.targetField"
-          ref="entryFinding"
-          tabindex="-1"
-        >
-          <ProofreadFindingDetail
-            v-bind="selectedFindingProps"
-            @review="reviewSelectedFinding"
-            @next="nextFinding"
-            @report="verificationPanel?.openReport(selectedFinding)"
-            @close="closeFinding"
-          />
-        </div>
+        <AppExpandTransition>
+          <div
+            v-if="selectedFinding && !selectedFinding.targetField"
+            ref="entryFinding"
+            tabindex="-1"
+          >
+            <ProofreadFindingDetail
+              v-bind="selectedFindingProps"
+              @review="reviewSelectedFinding"
+              @next="nextFinding"
+              @report="verificationPanel?.openReport(selectedFinding)"
+              @close="closeFinding"
+            />
+          </div>
+        </AppExpandTransition>
         <div ref="fields" class="proofread-fields">
           <ProofreadFieldCard
             v-for="(header, index) in rowHeaders"
@@ -145,14 +147,16 @@
             @change="onTextChange"
           >
             <template #finding>
-              <ProofreadFindingDetail
-                v-if="selectedFinding?.targetField === header"
-                v-bind="selectedFindingProps"
-                @review="reviewSelectedFinding"
-                @next="nextFinding"
-                @report="verificationPanel?.openReport(selectedFinding)"
-                @close="closeFinding"
-              />
+              <AppExpandTransition>
+                <ProofreadFindingDetail
+                  v-if="selectedFinding?.targetField === header"
+                  v-bind="selectedFindingProps"
+                  @review="reviewSelectedFinding"
+                  @next="nextFinding"
+                  @report="verificationPanel?.openReport(selectedFinding)"
+                  @close="closeFinding"
+                />
+              </AppExpandTransition>
             </template>
           </ProofreadFieldCard>
         </div>
@@ -242,6 +246,7 @@
   />
 </template>
 <script setup>
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import { RouterLink } from 'vue-router'
 import AppButton from '@/components/AppButton.vue'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'

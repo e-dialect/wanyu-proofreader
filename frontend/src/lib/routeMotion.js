@@ -20,9 +20,34 @@ export function routeMotionKind(to, from) {
   return screenFields.some((key) => to.query[key] !== from.query[key]) ? 'panel' : null
 }
 
-export function animateRouteEntry(landmark, kind) {
+// The switch already presented this navigation within its content panel.
+let presentedRoute
+export function slidePanel(target, direction, route) {
+  if (!target?.animate || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches)
+    return
+  presentedRoute = route
+  for (const animation of target.getAnimations()) {
+    if (animation.id === 'route-entry') animation.cancel()
+  }
+  const tokens = getComputedStyle(target)
+  target.animate(
+    [
+      { translate: `${direction * 20}px 0`, opacity: 0.65 },
+      { translate: 'none', opacity: 1 }
+    ],
+    {
+      id: 'route-entry',
+      duration: parseFloat(tokens.getPropertyValue('--motion-normal')),
+      easing: tokens.getPropertyValue('--ease-travel').trim()
+    }
+  )
+}
+
+export function animateRouteEntry(landmark, kind, route) {
   if (!landmark?.animate || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches)
     return
+
+  if (route && route === presentedRoute) return
 
   // Keep the shell and fixed editor tools in place. Only the new heading
   // travels, and an account form can slide in within its stationary card.

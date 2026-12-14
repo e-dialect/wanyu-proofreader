@@ -87,11 +87,9 @@
 }
 .shell-nav-link.is-active {
   color: var(--primary);
-  background: var(--glass-sheen), var(--primary-light);
-  box-shadow: var(--shadow-control);
   font-weight: 600;
 }
-.shell-nav-link.is-active::before {
+.shell-navigation-group .switch-face::before {
   content: '';
   position: absolute;
   inset-inline-start: 0;

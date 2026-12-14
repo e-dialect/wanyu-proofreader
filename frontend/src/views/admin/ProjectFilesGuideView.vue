@@ -5,7 +5,7 @@
         <h1 class="compact-page-title">项目文件与校对条目说明</h1>
         <p>从准备资料到交付成果，按你的角色找到下一步。</p>
       </div>
-      <div class="guide-heading-actions">
+      <div class="action-row guide-heading-actions">
         <RouterLink :to="anchor('review-bundle-practice')" class="guide-text-link">
           跳到完整资料包练习 <AppIcon name="arrow" />
         </RouterLink>

@@ -286,6 +286,9 @@ function waitForFindingPresentation(page, id, presented) {
       await more.click()
       assert.equal(await hints.locator('li').count(), 4)
       await hints.getByRole('button', { name: '收起列表', exact: true }).click()
+      assert.equal(await more.getAttribute('aria-expanded'), 'false')
+      // The list stays mounted but inert during its leave animation.
+      await hints.locator('#proofread-finding-list').waitFor({ state: 'detached' })
       assert.equal(await hints.locator('li').count(), 0)
       await page.getByRole('button', { name: '下一页原文', exact: true }).click()
       assert.equal(await page.getByRole('spinbutton', { name: 'PDF 页码' }).inputValue(), '6')

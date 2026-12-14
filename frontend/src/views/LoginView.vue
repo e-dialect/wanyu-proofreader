@@ -1,31 +1,27 @@
 <template>
   <AuthLayout title="登录">
-    <div v-if="providers.length" class="auth-methods" aria-label="登录方式">
+    <AppSwitchGroup
+      :active="selectedProviderId"
+      panel="#login-method-form"
+      as="div"
+      v-if="providers.length"
+      class="auth-methods"
+      aria-label="登录方式"
+    >
       <button
+        v-for="method in methods"
+        :key="method.id"
         type="button"
         class="auth-method"
-        :class="{ active: !selectedProviderId }"
-        :aria-pressed="!selectedProviderId"
+        :aria-pressed="selectedProviderId === method.id"
         :disabled="loading"
-        @click="selectProvider('')"
+        @click="selectProvider(method.id)"
       >
-        万语校坊账号
+        {{ method.name }}
       </button>
-      <button
-        v-for="provider in providers"
-        :key="provider.id"
-        type="button"
-        class="auth-method"
-        :class="{ active: selectedProviderId === provider.id }"
-        :aria-pressed="selectedProviderId === provider.id"
-        :disabled="loading"
-        @click="selectProvider(provider.id)"
-      >
-        {{ provider.name }}
-      </button>
-    </div>
+    </AppSwitchGroup>
 
-    <form @submit.prevent="handleLogin">
+    <form id="login-method-form" @submit.prevent="handleLogin">
       <AppField
         for="login-account"
         :label="selectedProvider ? `${selectedProvider.name}账号` : '昵称或邮箱'"
@@ -85,6 +81,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import AppField from '@/components/AppField.vue'
 import AuthLayout from '@/components/AuthLayout.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -117,6 +114,7 @@ const success = computed(() =>
       : ''
 )
 const providers = ref([])
+const methods = computed(() => [{ id: '', name: '万语校坊账号' }, ...providers.value])
 const selectedProviderId = ref('')
 const registerLocation = computed(() => authPageLocation('/register', route.query.redirect))
 
@@ -149,6 +147,7 @@ onMounted(async () => {
 })
 
 function selectProvider(providerId) {
+  if (providerId === selectedProviderId.value) return
   selectedProviderId.value = providerId
   password.value = ''
   error.value = ''
@@ -182,31 +181,10 @@ async function handleLogin() {
 </script>
 
 <style scoped>
-.auth-methods {
+.switch-group.auth-methods {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: var(--space-1);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  width: 100%;
   margin-bottom: var(--space-5);
-  padding: 0.3rem;
-  border-radius: var(--radius);
-  background: var(--primary-light);
-}
-
-.auth-method {
-  min-height: var(--control-height-touch);
-  border: 0;
-  border-radius: var(--radius-inset);
-  padding: 0.65rem 0.75rem;
-  color: var(--gray-600);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-}
-
-.auth-method.active {
-  color: var(--primary);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  font-weight: 600;
 }
 </style>

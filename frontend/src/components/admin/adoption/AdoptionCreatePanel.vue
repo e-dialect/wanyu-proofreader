@@ -1,10 +1,17 @@
 <template>
   <section class="card mb-4">
-    <nav class="adoption-steps" aria-label="创建编选步骤">
+    <AppSwitchGroup
+      :active="step"
+      appearance="steps"
+      as="div"
+      panel=".adoption-form-body"
+      class="adoption-steps"
+      aria-label="创建编选步骤"
+    >
       <span :aria-current="step === 1 ? 'step' : undefined">1 用途与接收方</span
       ><span :aria-current="step === 2 ? 'step' : undefined">2 条目范围</span
       ><span>3 数量与确认</span>
-    </nav>
+    </AppSwitchGroup>
     <h2>{{ step === 1 ? '这批资料交给谁、用来做什么' : '选择本批需要交付的条目' }}</h2>
     <p class="text-muted">
       创建后先预览数量，再由你确认范围。来源用途未获允许时，仍会阻止进入交付范围。
@@ -108,7 +115,7 @@
             ><textarea v-model="note" class="form-control" maxlength="500" rows="2"></textarea>
           </AppField>
         </div>
-        <div class="adoption-actions">
+        <div class="action-row adoption-actions">
           <AppButton v-if="step === 2" type="button" :disabled="busy || loading" @click="step = 1">
             上一步</AppButton
           ><AppButton
@@ -127,6 +134,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import AppField from '@/components/AppField.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppDisclosure from '@/components/AppDisclosure.vue'

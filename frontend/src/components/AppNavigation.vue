@@ -5,7 +5,13 @@
         ><strong>万语校坊</strong><small>语言资料协同校勘</small></span
       ></RouterLink
     >
-    <div class="shell-navigation-group">
+    <AppSwitchGroup
+      :active="activeArea"
+      appearance="list"
+      aria-label="工作空间"
+      as="div"
+      class="shell-navigation-group"
+    >
       <span class="shell-navigation-label">工作空间</span>
       <RouterLink
         v-for="item in mainNavigation"
@@ -26,8 +32,12 @@
         @click="$emit('navigate')"
         ><AppIcon name="source" /><span>来源库</span></RouterLink
       >
-    </div>
-    <div
+    </AppSwitchGroup>
+    <AppSwitchGroup
+      :active="route.name"
+      appearance="list"
+      aria-label="平台设置"
+      as="div"
       v-if="auth.isPlatformAdmin"
       class="shell-navigation-group shell-navigation-group--platform"
     >
@@ -46,11 +56,12 @@
         @click="$emit('navigate')"
         ><AppIcon name="settings" /><span>辅助规则</span></RouterLink
       >
-    </div>
+    </AppSwitchGroup>
     <p class="shell-navigation-note">一份来源，多人独立核对。<br />让每次判断都有依据。</p>
   </nav>
 </template>
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'

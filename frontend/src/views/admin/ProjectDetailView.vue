@@ -11,14 +11,21 @@
       retry-label="重新加载"
       @retry="loadProject"
     />
-    <div v-else-if="project" data-route-panel>
+    <div v-else-if="project" data-workspace-panel data-route-panel>
       <ProjectOverview
         v-if="location.section === 'overview'"
         ref="overviewPanel"
         :project-id="projectId"
         :query="route.query"
       />
-      <nav v-if="subviews.length" class="project-subnav" :aria-label="`${sectionLabel}功能`">
+      <AppSwitchGroup
+        :key="location.section"
+        :active="location.view"
+        panel="#project-subview"
+        v-if="subviews.length"
+        class="project-subnav"
+        :aria-label="`${sectionLabel}功能`"
+      >
         <RouterLink
           v-for="item in subviews"
           :key="item.key"
@@ -34,125 +41,131 @@
           :aria-current="location.view === item.key ? 'page' : undefined"
           >{{ item.label }}</RouterLink
         >
-      </nav>
-      <div
-        v-if="visited.has('entries')"
-        v-show="location.section === 'work' && location.view === 'entries'"
-      >
-        <ProjectEntriesPanel
-          ref="entries"
+      </AppSwitchGroup>
+      <div id="project-subview">
+        <div
+          v-if="visited.has('entries')"
+          v-show="location.section === 'work' && location.view === 'entries'"
+        >
+          <ProjectEntriesPanel
+            ref="entries"
+            :project-id="projectId"
+            :project="project"
+            :refresh-ledger="loadLedger"
+          />
+        </div>
+        <ProjectPanels.SourceFeedbackReview
+          v-if="location.section === 'work' && location.view === 'source-feedback'"
+          :project-id="projectId"
+        />
+        <ProjectWorkQueue
+          v-if="location.section === 'work' && location.view === 'queue'"
+          :project-id="projectId"
+          :query="route.query"
+        />
+        <ProjectImportChoice
+          v-if="location.section === 'materials' && location.view === 'import'"
+          :project-id="projectId"
+          :method="importMethod"
+          @select="selectImport"
+        />
+        <section
+          v-if="visited.has('pdf')"
+          data-import-panel
+          v-show="showImport('pdf')"
+          id="project-files"
+          class="card project-section mt-4"
+        >
+          <ProjectPanels.ProjectPdfUpload
+            ref="pdfUpload"
+            :project-id="projectId"
+            :active="showImport('pdf')"
+            @continue="selectImport"
+          />
+        </section>
+        <section
+          v-if="visited.has('csv')"
+          data-import-panel
+          v-show="showImport('csv')"
+          class="card project-section mt-4"
+        >
+          <ProjectPanels.ProjectCsvImport
+            ref="csvImport"
+            :project-id="projectId"
+            :job-link="csvJobLink"
+            :active="showImport('csv')"
+            @job-change="setCsvJobLink"
+            :refresh-pages="loadPages"
+            :refresh-stats="loadPageStats"
+            :refresh-quality="loadQualitySummary"
+            :refresh-ledger="loadLedger"
+            :clear-selection="clearSelection"
+          />
+        </section>
+        <section
+          v-if="visited.has('ocr')"
+          data-import-panel
+          v-show="showImport('ocr')"
+          class="card project-section mt-4"
+        >
+          <ProjectPanels.ProjectOcrImport
+            :project-id="projectId"
+            :active="showImport('ocr')"
+            @changed="refreshAfterImport"
+          />
+        </section>
+        <section
+          v-if="visited.has('bundle')"
+          data-import-panel
+          v-show="showImport('bundle')"
+          class="card project-section mt-4"
+        >
+          <ProjectPanels.ProjectBundleImport
+            ref="bundleImport"
+            :project-id="projectId"
+            @changed="refreshAfterImport"
+          />
+        </section>
+        <ProjectPanels.ProjectImportLedger
+          v-if="visited.has('batches')"
+          v-show="location.section === 'materials' && location.view === 'batches'"
+          ref="ledgerPanel"
+          :project-id="projectId"
+        />
+        <ProjectPanels.ProjectExportPanel
+          v-if="visited.has('exports')"
+          v-show="location.section === 'delivery' && location.view === 'exports'"
           :project-id="projectId"
           :project="project"
-          :refresh-ledger="loadLedger"
+        />
+        <ProjectPanels.ProjectProcessExport
+          v-if="visited.has('process')"
+          v-show="location.section === 'delivery' && location.view === 'process'"
+          :project-id="projectId"
+        />
+        <ProjectPanels.ProjectAssistPanel
+          v-if="visited.has('checks')"
+          v-show="location.section === 'work' && location.view === 'checks'"
+          :project-id="projectId"
+          :displayed-pages="entries?.displayedPages"
+          :displayed-page-offset="entries?.displayedPageOffset"
+          :refresh-pages="loadPages"
+          @jump-entry="jumpToEntry"
+        />
+        <ProjectPanels.ProjectToneBatch
+          v-if="visited.has('tone')"
+          v-show="location.section === 'work' && location.view === 'tone'"
+          :project-id="projectId"
+          :active="location.section === 'work' && location.view === 'tone'"
+        />
+        <ProjectPanels.ProjectSchemePanel
+          v-if="visited.has('normalization')"
+          v-show="location.section === 'work' && location.view === 'normalization'"
+          ref="schemePanel"
+          :project-id="projectId"
+          :initial-view="route.query.schemeView === 'review' ? 'review' : 'jobs'"
         />
       </div>
-      <ProjectPanels.SourceFeedbackReview
-        v-if="location.section === 'work' && location.view === 'source-feedback'"
-        :project-id="projectId"
-      />
-      <ProjectWorkQueue
-        v-if="location.section === 'work' && location.view === 'queue'"
-        :project-id="projectId"
-        :query="route.query"
-      />
-      <ProjectImportChoice
-        v-if="location.section === 'materials' && location.view === 'import'"
-        :project-id="projectId"
-        :method="importMethod"
-        @select="selectImport"
-      />
-      <section
-        v-if="visited.has('pdf')"
-        v-show="showImport('pdf')"
-        id="project-files"
-        class="card project-section mt-4"
-      >
-        <ProjectPanels.ProjectPdfUpload
-          ref="pdfUpload"
-          :project-id="projectId"
-          :active="showImport('pdf')"
-          @continue="selectImport"
-        />
-      </section>
-      <section
-        v-if="visited.has('csv')"
-        v-show="showImport('csv')"
-        class="card project-section mt-4"
-      >
-        <ProjectPanels.ProjectCsvImport
-          ref="csvImport"
-          :project-id="projectId"
-          :job-link="csvJobLink"
-          :active="showImport('csv')"
-          @job-change="setCsvJobLink"
-          :refresh-pages="loadPages"
-          :refresh-stats="loadPageStats"
-          :refresh-quality="loadQualitySummary"
-          :refresh-ledger="loadLedger"
-          :clear-selection="clearSelection"
-        />
-      </section>
-      <section
-        v-if="visited.has('ocr')"
-        v-show="showImport('ocr')"
-        class="card project-section mt-4"
-      >
-        <ProjectPanels.ProjectOcrImport
-          :project-id="projectId"
-          :active="showImport('ocr')"
-          @changed="refreshAfterImport"
-        />
-      </section>
-      <section
-        v-if="visited.has('bundle')"
-        v-show="showImport('bundle')"
-        class="card project-section mt-4"
-      >
-        <ProjectPanels.ProjectBundleImport
-          ref="bundleImport"
-          :project-id="projectId"
-          @changed="refreshAfterImport"
-        />
-      </section>
-      <ProjectPanels.ProjectImportLedger
-        v-if="visited.has('batches')"
-        v-show="location.section === 'materials' && location.view === 'batches'"
-        ref="ledgerPanel"
-        :project-id="projectId"
-      />
-      <ProjectPanels.ProjectExportPanel
-        v-if="visited.has('exports')"
-        v-show="location.section === 'delivery' && location.view === 'exports'"
-        :project-id="projectId"
-        :project="project"
-      />
-      <ProjectPanels.ProjectProcessExport
-        v-if="visited.has('process')"
-        v-show="location.section === 'delivery' && location.view === 'process'"
-        :project-id="projectId"
-      />
-      <ProjectPanels.ProjectAssistPanel
-        v-if="visited.has('checks')"
-        v-show="location.section === 'work' && location.view === 'checks'"
-        :project-id="projectId"
-        :displayed-pages="entries?.displayedPages"
-        :displayed-page-offset="entries?.displayedPageOffset"
-        :refresh-pages="loadPages"
-        @jump-entry="jumpToEntry"
-      />
-      <ProjectPanels.ProjectToneBatch
-        v-if="visited.has('tone')"
-        v-show="location.section === 'work' && location.view === 'tone'"
-        :project-id="projectId"
-        :active="location.section === 'work' && location.view === 'tone'"
-      />
-      <ProjectPanels.ProjectSchemePanel
-        v-if="visited.has('normalization')"
-        v-show="location.section === 'work' && location.view === 'normalization'"
-        ref="schemePanel"
-        :project-id="projectId"
-        :initial-view="route.query.schemeView === 'review' ? 'review' : 'jobs'"
-      />
     </div>
     <WorkspaceLeaveGuard
       :dirty="
@@ -163,6 +176,7 @@
   </main>
 </template>
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { getProject } from '@/services/projectsService'
@@ -235,10 +249,8 @@ const clearSelection = () => entries.value?.clearSelection()
 const refreshAfterImport = () =>
   Promise.all([loadPages(), loadPageStats(), loadQualitySummary(), loadLedger(), loadOverview()])
 const loadOverview = () => overviewPanel.value?.reload()
-async function selectImport(method) {
-  importMethod.value = method
-  await activate()
-  await router.replace({
+function selectImport(method) {
+  return router.replace({
     ...link('materials', 'import'),
     query: { ...link('materials', 'import').query, method }
   })

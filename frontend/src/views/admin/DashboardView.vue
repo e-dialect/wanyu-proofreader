@@ -4,7 +4,7 @@
       <div>
         <h1>项目管理</h1>
       </div>
-      <div class="page-heading-actions">
+      <div class="action-row page-heading-actions">
         <RouterLink
           v-if="auth.isPlatformAdmin || auth.hasManagedProjects"
           to="/admin/todos"
@@ -86,6 +86,7 @@
     </dl>
 
     <section
+      data-route-panel
       class="admin-projects-card catalog-projects"
       aria-labelledby="admin-project-list-title"
       :aria-busy="loading"
@@ -108,7 +109,13 @@
       </div>
 
       <div class="admin-list-filters admin-insights-controls">
-        <div class="admin-quick-filters" role="group" aria-label="项目快捷筛选">
+        <AppSwitchGroup
+          :active="dashboardQuery.filter"
+          panel="#admin-filter-results"
+          as="div"
+          class="admin-quick-filters"
+          aria-label="项目快捷筛选"
+        >
           <AppButton
             v-for="option in FILTER_OPTIONS"
             :key="option.value"
@@ -120,123 +127,127 @@
           >
             {{ option.label }}
           </AppButton>
-        </div>
+        </AppSwitchGroup>
         <span v-if="loading && hasResult" class="admin-updating" role="status">正在更新…</span>
         <span v-else-if="hasResult" class="section-count"
           >{{ hasActiveFilters ? '找到 ' : '共 ' }}{{ pagination.totalItems }} 个项目</span
         >
       </div>
 
-      <AppStatusPanel v-if="loading && !hasResult" state="pending" message="正在加载项目…" />
+      <div id="admin-filter-results">
+        <AppStatusPanel v-if="loading && !hasResult" state="pending" message="正在加载项目…" />
 
-      <div v-else-if="!hasResult && error" class="empty-state">
-        <AppIcon name="refresh" />
-        <div class="empty-state-text">项目状态暂时不可用</div>
-        <p>请检查网络连接后重试；重试不会清空当前筛选条件。</p>
-        <AppButton class="mt-3" :loading="loading" @click="loadDashboard()"> 重新加载 </AppButton>
-      </div>
+        <div v-else-if="!hasResult && error" class="empty-state">
+          <AppIcon name="refresh" />
+          <div class="empty-state-text">项目状态暂时不可用</div>
+          <p>请检查网络连接后重试；重试不会清空当前筛选条件。</p>
+          <AppButton class="mt-3" :loading="loading" @click="loadDashboard()"> 重新加载 </AppButton>
+        </div>
 
-      <AppStatusPanel v-else-if="projectInsights.length === 0" state="empty" reason="none">
-        <template v-if="hasActiveFilters && overallSummary.projects > 0">
-          <AppIcon name="search" />
-          <div class="empty-state-text">没有符合条件的项目</div>
-          <p>当前搜索或快捷筛选没有结果，可以清除条件后查看全部项目。</p>
-          <AppButton class="mt-3" @click="clearFilters"> 清除搜索与筛选 </AppButton>
-        </template>
-        <template v-else>
-          <img
-            class="catalog-illustration"
-            src="@/assets/catalog-folio.webp"
-            width="144"
-            height="96"
-            alt=""
-          />
-          <div class="empty-state-text">还没有项目</div>
-          <p>创建项目后，先上传原文 PDF，再用 CSV 导入待校对条目。</p>
-          <RouterLink
-            v-if="auth.canCreateProjects"
-            to="/admin/projects/new"
-            class="btn btn-primary mt-3"
-            >创建第一个项目</RouterLink
-          >
-          <RouterLink v-else to="/projects" class="btn btn-secondary mt-3"
-            >发现可加入项目</RouterLink
-          >
-        </template>
-      </AppStatusPanel>
-
-      <AppDataTable v-else label="项目进展表" table-class="admin-project-table">
-        <template #head>
-          <tr>
-            <th>项目</th>
-            <th>待仲裁</th>
-            <th>完成进度</th>
-            <th>导出</th>
-          </tr>
-        </template>
-        <tr
-          v-for="item in projectInsights"
-          :key="item.project.id"
-          :data-project-id="item.project.id"
-          :class="{ 'admin-project-row--urgent': item.summary.arbitration > 0 }"
-        >
-          <td class="admin-project-identity">
-            <div class="admin-project-name">
-              <RouterLink :to="`/admin/projects/${item.project.id}`" class="project-name-link">
-                <span v-shared-element="'project-' + item.project.id" class="motion-title">{{
-                  item.project.name
-                }}</span>
-              </RouterLink>
-              <ProjectPurposeBadge :purpose="item.project.purpose" />
-            </div>
-            <p class="project-created">
-              <template v-if="item.project.description">{{ item.project.description }} · </template>
-              创建于 {{ formatDate(item.project.created) }}
-            </p>
-          </td>
-          <td class="admin-project-attention">
-            <span class="project-mobile-label" aria-hidden="true">待仲裁</span>
+        <AppStatusPanel v-else-if="projectInsights.length === 0" state="empty" reason="none">
+          <template v-if="hasActiveFilters && overallSummary.projects > 0">
+            <AppIcon name="search" />
+            <div class="empty-state-text">没有符合条件的项目</div>
+            <p>当前搜索或快捷筛选没有结果，可以清除条件后查看全部项目。</p>
+            <AppButton class="mt-3" @click="clearFilters"> 清除搜索与筛选 </AppButton>
+          </template>
+          <template v-else>
+            <img
+              class="catalog-illustration"
+              src="@/assets/catalog-folio.webp"
+              width="144"
+              height="96"
+              alt=""
+            />
+            <div class="empty-state-text">还没有项目</div>
+            <p>创建项目后，先上传原文 PDF，再用 CSV 导入待校对条目。</p>
             <RouterLink
-              v-if="item.summary.arbitration"
-              :to="projectWorkflowTarget(item.project.id, 'arbitration')"
-              class="attention-count"
-              :aria-label="`${item.project.name}：处理 ${item.summary.arbitration} 条待仲裁`"
-              >仲裁 {{ item.summary.arbitration }} 条 <AppIcon name="arrow"
-            /></RouterLink>
-            <span v-else class="attention-clear">—</span>
-          </td>
-          <td class="project-progress-cell">
-            <template v-if="item.summary.total > 0">
-              <div class="project-progress-label">
-                <span>{{ item.summary.approved }} / {{ item.summary.total }} 条</span>
-                <strong>{{ item.summary.completionPct }}%</strong>
-              </div>
-              <div
-                class="progress"
-                role="progressbar"
-                :aria-label="`${item.project.name} 校对进度`"
-                :aria-valuenow="item.summary.completionPct"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <div
-                  class="progress-bar"
-                  :style="{ transform: `translateX(${item.summary.completionPct - 100}%)` }"
-                ></div>
-              </div>
-            </template>
-            <span v-else class="attention-clear">暂无材料</span>
-          </td>
-          <td class="admin-project-action-cell">
-            <RouterLink
-              :to="projectWorkflowTarget(item.project.id, 'delivery')"
-              class="btn btn-quiet btn-sm project-export-link"
-              :aria-label="`${item.project.name}：导出 CSV`"
-              >导出 CSV</RouterLink
+              v-if="auth.canCreateProjects"
+              to="/admin/projects/new"
+              class="btn btn-primary mt-3"
+              >创建第一个项目</RouterLink
             >
-          </td>
-        </tr>
-      </AppDataTable>
+            <RouterLink v-else to="/projects" class="btn btn-secondary mt-3"
+              >发现可加入项目</RouterLink
+            >
+          </template>
+        </AppStatusPanel>
+
+        <AppDataTable v-else label="项目进展表" table-class="admin-project-table">
+          <template #head>
+            <tr>
+              <th>项目</th>
+              <th>待仲裁</th>
+              <th>完成进度</th>
+              <th>导出</th>
+            </tr>
+          </template>
+          <tr
+            v-for="item in projectInsights"
+            :key="item.project.id"
+            :data-project-id="item.project.id"
+            :class="{ 'admin-project-row--urgent': item.summary.arbitration > 0 }"
+          >
+            <td class="admin-project-identity">
+              <div class="admin-project-name">
+                <RouterLink :to="`/admin/projects/${item.project.id}`" class="project-name-link">
+                  <span v-shared-element="'project-' + item.project.id" class="motion-title">{{
+                    item.project.name
+                  }}</span>
+                </RouterLink>
+                <ProjectPurposeBadge :purpose="item.project.purpose" />
+              </div>
+              <p class="project-created">
+                <template v-if="item.project.description"
+                  >{{ item.project.description }} ·
+                </template>
+                创建于 {{ formatDate(item.project.created) }}
+              </p>
+            </td>
+            <td class="admin-project-attention">
+              <span class="project-mobile-label" aria-hidden="true">待仲裁</span>
+              <RouterLink
+                v-if="item.summary.arbitration"
+                :to="projectWorkflowTarget(item.project.id, 'arbitration')"
+                class="attention-count"
+                :aria-label="`${item.project.name}：处理 ${item.summary.arbitration} 条待仲裁`"
+                >仲裁 {{ item.summary.arbitration }} 条 <AppIcon name="arrow"
+              /></RouterLink>
+              <span v-else class="attention-clear">—</span>
+            </td>
+            <td class="project-progress-cell">
+              <template v-if="item.summary.total > 0">
+                <div class="project-progress-label">
+                  <span>{{ item.summary.approved }} / {{ item.summary.total }} 条</span>
+                  <strong>{{ item.summary.completionPct }}%</strong>
+                </div>
+                <div
+                  class="progress"
+                  role="progressbar"
+                  :aria-label="`${item.project.name} 校对进度`"
+                  :aria-valuenow="item.summary.completionPct"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  <div
+                    class="progress-bar"
+                    :style="{ transform: `translateX(${item.summary.completionPct - 100}%)` }"
+                  ></div>
+                </div>
+              </template>
+              <span v-else class="attention-clear">暂无材料</span>
+            </td>
+            <td class="admin-project-action-cell">
+              <RouterLink
+                :to="projectWorkflowTarget(item.project.id, 'delivery')"
+                class="btn btn-quiet btn-sm project-export-link"
+                :aria-label="`${item.project.name}：导出 CSV`"
+                >导出 CSV</RouterLink
+              >
+            </td>
+          </tr>
+        </AppDataTable>
+      </div>
 
       <AppPagination
         v-if="hasResult && projectInsights.length && pagination.totalPages > 1"
@@ -251,6 +262,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import { vSharedElement } from '@/lib/sharedMotion'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
 import ProjectHubTabs from '@/components/ProjectHubTabs.vue'

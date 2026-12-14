@@ -7,7 +7,7 @@
     />
     <ProjectWorkspaceNav :project-id="projectId" active="delivery" />
     <BatchReportReturn v-if="!accessLost && !projectUnavailable" :project-id="projectId" />
-    <header class="page-heading adoption-heading">
+    <header class="page-heading adoption-heading" data-workspace-panel>
       <div>
         <div class="page-eyebrow">项目交付</div>
         <h1>
@@ -21,7 +21,7 @@
         </h1>
         <p>按用途与接收方整理交付范围，处理例外后明确确认。</p>
       </div>
-      <div class="adoption-actions">
+      <div class="action-row adoption-actions">
         <AppButton
           v-if="screen !== 'list'"
           type="button"
@@ -114,7 +114,13 @@
         @access-error="pageScope.invalidate($event)"
       />
 
-      <nav v-if="screen === 'detail' && current" class="adoption-tabs" aria-label="编选批次步骤">
+      <AppSwitchGroup
+        :active="detailTab"
+        panel="[data-adoption-panel]"
+        v-if="screen === 'detail' && current"
+        class="adoption-tabs"
+        aria-label="编选批次步骤"
+      >
         <button
           type="button"
           :class="detailTab === 'overview' ? 'is-active' : ''"
@@ -139,8 +145,9 @@
         >
           判断与历史
         </button>
-      </nav>
+      </AppSwitchGroup>
       <AdoptionBatchDetails
+        :data-adoption-panel="detailTab !== 'exceptions' ? '' : undefined"
         v-if="screen === 'detail' && current"
         :current="current"
         :detail-tab="detailTab"
@@ -163,6 +170,7 @@
       />
 
       <section
+        data-adoption-panel
         v-if="screen === 'detail' && current && detailTab === 'exceptions'"
         class="card mb-4"
       >
@@ -334,6 +342,7 @@
 </template>
 
 <script setup>
+import AppSwitchGroup from '@/components/AppSwitchGroup.vue'
 import AdoptionHistoryPanel from '@/components/admin/adoption/AdoptionHistoryPanel.vue'
 import AdoptionSummaryPanel from '@/components/admin/adoption/AdoptionSummaryPanel.vue'
 import AdoptionBatchDetails from '@/components/admin/adoption/AdoptionBatchDetails.vue'

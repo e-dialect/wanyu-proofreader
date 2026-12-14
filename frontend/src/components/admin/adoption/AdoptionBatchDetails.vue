@@ -59,7 +59,7 @@
         </ul>
       </details>
 
-      <div class="adoption-actions">
+      <div class="action-row adoption-actions">
         <RouterLink
           v-if="current.status === 'confirmed' && nativeDeliveryEnabled"
           class="btn btn-primary"
@@ -99,7 +99,7 @@
         </button>
         <details class="adoption-more">
           <summary>更多操作</summary>
-          <div class="adoption-actions">
+          <div class="action-row adoption-actions">
             <button
               class="btn btn-secondary"
               :disabled="busy || loading || current.status === 'confirmed'"

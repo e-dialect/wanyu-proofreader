@@ -110,12 +110,14 @@
           <td colspan="9" class="text-muted">还没有导入批次。</td>
         </tr>
       </AppDataTable>
-      <ImportErrorsPanel
-        v-if="selectedErrorJob"
-        :key="`${props.projectId}:${selectedErrorJob}`"
-        :project-id="props.projectId"
-        :job-id="selectedErrorJob"
-      />
+      <AppExpandTransition>
+        <ImportErrorsPanel
+          v-if="selectedErrorJob"
+          :key="`${props.projectId}:${selectedErrorJob}`"
+          :project-id="props.projectId"
+          :job-id="selectedErrorJob"
+        />
+      </AppExpandTransition>
       <ul v-if="ledger.errors && ledger.errors.length" class="text-sm mt-3">
         <li
           v-for="item in ledger.errors"
@@ -134,6 +136,7 @@
 </template>
 
 <script setup>
+import AppExpandTransition from '@/components/AppExpandTransition.vue'
 import AppDataTable from '@/components/AppDataTable.vue'
 import AppButton from '@/components/AppButton.vue'
 import ImportErrorsPanel from '@/components/admin/project/ImportErrorsPanel.vue'

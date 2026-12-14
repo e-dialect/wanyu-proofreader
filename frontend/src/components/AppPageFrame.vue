@@ -2,7 +2,7 @@
   <div class="framed-page">
     <Teleport :to="fullscreenElement || 'body'" :disabled="!fullscreenElement">
       <div
-        :key="route.path"
+        :key="framePath"
         ref="frame"
         class="page-frame"
         :class="{ 'page-frame--fullscreen': fullscreenElement }"
@@ -44,6 +44,7 @@ import { pageFrameCurves } from '@/lib/pageFrameCurves'
 import { isImmersiveRoute } from '@/lib/workbenchNavigation'
 
 const route = useRoute()
+const framePath = computed(() => (route.name === 'MyProblems' ? '/tasks' : route.path))
 const fullscreenElement = shallowRef(null)
 const skipFrameTrail = shallowRef(false)
 const animateFrame = computed(
@@ -53,12 +54,9 @@ const animateFrame = computed(
     !isImmersiveRoute(route) &&
     route.name !== 'FirstProjectPractice'
 )
-watch(
-  () => route.path,
-  () => {
-    skipFrameTrail.value = Boolean(fullscreenElement.value)
-  }
-)
+watch(framePath, () => {
+  skipFrameTrail.value = Boolean(fullscreenElement.value)
+})
 
 // A native fullscreen viewer paints above the document, including its modal layers.
 function syncFullscreen() {

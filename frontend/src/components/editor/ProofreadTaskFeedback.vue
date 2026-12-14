@@ -17,7 +17,7 @@
     <strong>这一条已提交</strong>
     <p>{{ saved }}</p>
     <p class="text-sm text-muted">当前暂时没有下一条可由你处理；这不表示项目全部完成。</p>
-    <div class="claim-next-actions">
+    <div class="action-row claim-next-actions">
       <RouterLink :to="ownSubmissionsTarget" class="btn btn-secondary btn-sm">
         查看本人本项目提交
       </RouterLink>
@@ -37,7 +37,7 @@
     tabindex="-1"
   >
     <p>{{ claimNextFailureNotice }}</p>
-    <div class="claim-next-actions">
+    <div class="action-row claim-next-actions">
       <RouterLink :to="returnTarget" class="btn btn-secondary btn-sm">返回原任务列表</RouterLink>
       <RouterLink v-if="practiceGuide" :to="practiceGuide" class="btn btn-quiet btn-sm">
         返回本步骤练习
