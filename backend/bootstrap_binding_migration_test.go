@@ -151,6 +151,9 @@ func TestBootstrapBindingMigrationUniqueIdentityAndPopulatedDownRefusal(t *testi
 	if err := app.Save(makeBinding("_superusers")); err != nil {
 		t.Fatal("same email hash must be independent across auth collections")
 	}
+	// This synthetic user has no files. As in the bootstrap recreation test,
+	// keep PocketBase's background file deletion from racing t.TempDir cleanup.
+	app.OnModelAfterDeleteSuccess().Unbind("__pbFilesManagerDelete__")
 	if err := app.Delete(user); err != nil {
 		t.Fatal(err)
 	}
