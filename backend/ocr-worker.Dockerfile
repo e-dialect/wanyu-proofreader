@@ -10,7 +10,7 @@ FROM alpine:3.25
 ARG ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine
 RUN sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${ALPINE_MIRROR}|g" /etc/apk/repositories
 RUN --mount=type=cache,target=/var/cache/apk,sharing=locked apk add --update-cache poppler-utils tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-chi_sim \
-  'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
+  'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12' \
   'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
  && addgroup -g 10001 ocr && adduser -D -u 10001 -G ocr ocr
 COPY --from=builder /out/ocrworker /usr/local/bin/ocrworker
